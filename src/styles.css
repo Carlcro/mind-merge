@@ -1,17 +1,489 @@
-
+@import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Sniglet:wght@400;800&family=Caveat+Brush&family=Nunito:wght@500;600;700;800;900&family=DynaPuff:wght@500;600;700&display=swap');
 @import "tailwindcss";
 
-* {
-  box-sizing: border-box;
+:root {
+  --navy-950: #0c0f24;
+  --navy-900: #141833;
+  --navy-800: #1f2547;
+  --navy-700: #2a3158;
+  --navy-600: #3a4170;
+
+  --pink-300: #f8d6db;
+  --pink-400: #f1c5cb;
+  --pink-500: #ea9da7;
+  --pink-600: #db7686;
+
+  --lilac-300: #d6d5ec;
+  --lilac-400: #b9b8e0;
+  --lilac-500: #9695c4;
+
+  --cream: #f5efe8;
+  --paper: #faf6f1;
+  --ink: #0c0f24;
+
+  --bg: var(--navy-900);
+  --surface: rgba(255, 255, 255, 0.04);
+  --line: rgba(255, 255, 255, 0.08);
+  --text: var(--paper);
+  --text-dim: rgba(245, 239, 232, 0.55);
+  --text-faint: rgba(245, 239, 232, 0.30);
+  --accent: var(--pink-400);
+  --accent-2: var(--lilac-400);
+
+  --serif: 'DynaPuff', 'Fredoka', system-ui, sans-serif;
+  --sans: 'Nunito', 'Fredoka', -apple-system, system-ui, sans-serif;
+  --mono: 'Sniglet', 'Fredoka', ui-monospace, monospace;
+  --hand: 'Caveat Brush', cursive;
+
+  --radius-sm: 14px;
+  --radius: 22px;
+  --radius-lg: 32px;
+  --radius-pill: 999px;
 }
 
-html,
-body,
-#app {
+* { box-sizing: border-box; }
+
+html, body, #app {
   min-height: 100%;
 }
 
 body {
   margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-weight: 600;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
+/* ─── Type ─────────────────────────────────────────────── */
+.display {
+  font-family: var(--serif);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1;
+}
+.display-italic {
+  font-family: var(--hand);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+  line-height: 0.95;
+}
+.eyebrow {
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: lowercase;
+  color: var(--text-dim);
+}
+.mono { font-family: var(--mono); }
+
+/* ─── Atmosphere ───────────────────────────────────────── */
+.aura {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(40px);
+  opacity: 0.55;
+  pointer-events: none;
+  z-index: 0;
+}
+.aura.pink { background: radial-gradient(circle, var(--pink-500) 0%, transparent 70%); }
+.aura.lilac { background: radial-gradient(circle, var(--lilac-400) 0%, transparent 70%); }
+.aura.cream { background: radial-gradient(circle, var(--pink-300) 0%, transparent 70%); }
+
+.grain::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.18 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  opacity: 0.5;
+  pointer-events: none;
+  mix-blend-mode: overlay;
+  z-index: 1;
+}
+
+/* ─── Buttons & chips ─────────────────────────────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px 24px;
+  font-family: var(--sans);
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+  border: none;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  transition: transform .15s, box-shadow .15s;
+  position: relative;
+  color: inherit;
+}
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.btn-primary {
+  background: var(--pink-400);
+  color: var(--navy-900);
+  box-shadow: 0 4px 0 var(--pink-600), 0 6px 16px -4px rgba(241, 197, 203, 0.4);
+}
+.btn-primary:not(:disabled):hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 var(--pink-600), 0 10px 24px -4px var(--pink-500);
+}
+.btn-primary:not(:disabled):active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--pink-600);
+}
+
+.btn-ghost {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--paper);
+  border: 1px solid var(--line);
+}
+.btn-ghost:not(:disabled):hover { background: rgba(255, 255, 255, 0.1); }
+
+.btn-large { padding: 20px 28px; font-size: 17px; }
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1.5px solid rgba(255, 255, 255, 0.1);
+  color: var(--paper);
+}
+.chip.pink { background: rgba(241, 197, 203, 0.14); border-color: rgba(241, 197, 203, 0.3); color: var(--pink-300); }
+.chip.lilac { background: rgba(185, 184, 224, 0.12); border-color: rgba(185, 184, 224, 0.28); color: var(--lilac-300); }
+
+/* ─── Avatars ──────────────────────────────────────────── */
+.av {
+  width: 40px; height: 40px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--sans);
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: -0.02em;
+  flex-shrink: 0;
+  border: 2px solid var(--navy-900);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.2);
+}
+.av.pink { background: var(--pink-400); color: var(--navy-900); }
+.av.lilac { background: var(--lilac-400); color: var(--navy-900); }
+.av.cream { background: var(--cream); color: var(--navy-900); }
+.av.dark { background: var(--navy-700); color: var(--lilac-300); border: 1px solid var(--line); }
+
+/* ─── Pulse ────────────────────────────────────────────── */
+.pulse {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--pink-400);
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.pulse::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 1.5px solid var(--pink-400);
+  opacity: 0.4;
+  animation: pulseRing 1.6s ease-out infinite;
+}
+@keyframes pulseRing {
+  0% { transform: scale(0.6); opacity: 0.6; }
+  100% { transform: scale(1.8); opacity: 0; }
+}
+
+/* ─── Surfaces & lines ─────────────────────────────────── */
+.surf {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  backdrop-filter: blur(10px);
+}
+.hr { height: 1px; background: var(--line); border: 0; margin: 0; }
+
+/* ─── Sticker cards ────────────────────────────────────── */
+.sticker {
+  border: 2.5px solid var(--navy-900);
+  box-shadow: 4px 4px 0 var(--navy-900);
+  border-radius: var(--radius);
+}
+.sticker-pink { background: var(--pink-400); }
+.sticker-lilac { background: var(--lilac-400); }
+.sticker-cream { background: var(--cream); }
+
+/* Tappable lobby stickers — playful lift + deeper hard shadow on hover. */
+.sticker-action {
+  cursor: pointer;
+  transition:
+    transform 220ms cubic-bezier(0.32, 0.72, 0, 1),
+    box-shadow 220ms cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform;
+}
+
+/* ─── Breathing aurora under the your-turn card ────────────
+   Three @property-registered gradient origins drift at different speeds,
+   plus a slow spread pulse, so the bloom is never the same shape twice.
+   On hover the aura swells, saturates, and follows the cursor's position
+   via CSS custom properties set inline by an onMouseMove handler. */
+
+@property --aurora-x1 { syntax: '<percentage>'; inherits: false; initial-value: 22%; }
+@property --aurora-y1 { syntax: '<percentage>'; inherits: false; initial-value: 32%; }
+@property --aurora-x2 { syntax: '<percentage>'; inherits: false; initial-value: 78%; }
+@property --aurora-y2 { syntax: '<percentage>'; inherits: false; initial-value: 70%; }
+@property --aurora-x3 { syntax: '<percentage>'; inherits: false; initial-value: 50%; }
+@property --aurora-y3 { syntax: '<percentage>'; inherits: false; initial-value: 50%; }
+@property --aurora-spread { syntax: '<percentage>'; inherits: false; initial-value: 60%; }
+
+.your-turn-cell {
+  position: relative;
+}
+.your-turn-cell > a {
+  position: relative;
+  z-index: 1;
+  display: block;
+  text-decoration: none;
+  color: inherit;
+}
+
+.aurora-glow {
+  position: absolute;
+  inset: -16px -8px -22px -8px;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 60%;
+  --mouse-x: 0.5;
+  --mouse-y: 0.5;
+  background:
+    radial-gradient(
+      circle at var(--aurora-x1) var(--aurora-y1),
+      var(--pink-500) 0%,
+      transparent var(--aurora-spread)
+    ),
+    radial-gradient(
+      circle at var(--aurora-x2) var(--aurora-y2),
+      var(--lilac-400) 0%,
+      transparent 65%
+    ),
+    radial-gradient(
+      circle at var(--aurora-x3) var(--aurora-y3),
+      var(--pink-300) 0%,
+      transparent 50%
+    );
+  filter: blur(26px) saturate(1.05);
+  opacity: 0;
+  transition:
+    opacity 320ms ease,
+    filter 380ms ease,
+    transform 360ms cubic-bezier(0.32, 0.72, 0, 1);
+  animation:
+    aurora-drift-1 9.4s ease-in-out infinite,
+    aurora-drift-2 13.7s ease-in-out infinite,
+    aurora-drift-3 11.1s ease-in-out infinite,
+    aurora-spread 7.6s ease-in-out infinite;
+  will-change: transform, filter, opacity;
+}
+
+@keyframes aurora-drift-1 {
+  0%, 100% { --aurora-x1: 18%; --aurora-y1: 28%; }
+  50%      { --aurora-x1: 74%; --aurora-y1: 64%; }
+}
+@keyframes aurora-drift-2 {
+  0%, 100% { --aurora-x2: 80%; --aurora-y2: 72%; }
+  50%      { --aurora-x2: 28%; --aurora-y2: 22%; }
+}
+@keyframes aurora-drift-3 {
+  0%, 100% { --aurora-x3: 50%; --aurora-y3: 55%; }
+  33%      { --aurora-x3: 32%; --aurora-y3: 78%; }
+  66%      { --aurora-x3: 68%; --aurora-y3: 32%; }
+}
+@keyframes aurora-spread {
+  0%, 100% { --aurora-spread: 52%; }
+  50%      { --aurora-spread: 78%; }
+}
+
+.your-turn-cell:hover .aurora-glow {
+  opacity: 1;
+  filter: blur(34px) saturate(1.3);
+  transform:
+    translate(
+      calc((var(--mouse-x) - 0.5) * 16px),
+      calc((var(--mouse-y) - 0.5) * 10px)
+    )
+    scale(1.04);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora-glow {
+    animation: none;
+  }
+  .your-turn-cell:hover .aurora-glow {
+    transform: scale(1.04);
+    transition: transform 240ms ease, opacity 240ms ease, filter 240ms ease;
+  }
+}
+
+.your-turn-card {
+  transform: rotate(-1deg);
+}
+.your-turn-card:hover {
+  transform: rotate(1.2deg) translateY(-5px);
+  box-shadow: 8px 9px 0 var(--navy-900);
+}
+.your-turn-card:active {
+  transform: rotate(-0.5deg) translateY(2px);
+  box-shadow: 2px 2px 0 var(--navy-900);
+  transition-duration: 90ms;
+}
+
+.their-turn-card {
+  transform: rotate(0.5deg);
+}
+.their-turn-card:hover {
+  transform: rotate(-0.6deg) translateY(-3px);
+  box-shadow: 5px 5px 0 var(--lilac-400);
+}
+.their-turn-card:active {
+  transform: rotate(0.3deg) translateY(1px);
+  box-shadow: 2px 2px 0 var(--lilac-400);
+  transition-duration: 90ms;
+}
+
+/* The 👉 hand on your-turn — slides + rotates when the card is hovered. */
+.point-hand {
+  display: inline-block;
+  transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1);
+  transform-origin: 30% 70%;
+}
+.your-turn-card:hover .point-hand {
+  transform: translateX(6px) rotate(-14deg);
+}
+
+/* Sticker avatars react too — small scale + tilt. */
+.your-turn-card .av,
+.their-turn-card .av {
+  transition: transform 220ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.your-turn-card:hover .av {
+  transform: scale(1.06) rotate(-4deg);
+}
+.their-turn-card:hover .av {
+  transform: scale(1.04) rotate(2deg);
+}
+
+/* ─── Animations ───────────────────────────────────────── */
+@keyframes wobble {
+  0%, 100% { transform: rotate(-2deg); }
+  50% { transform: rotate(2deg); }
+}
+.wobble { animation: wobble 3s ease-in-out infinite; }
+
+@keyframes bounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+.bounce { animation: bounce 2.4s ease-in-out infinite; }
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.float { animation: float 3.5s ease-in-out infinite; }
+
+/* ─── Native form resets so inputs use design vocabulary ─ */
+input, button, select, textarea {
+  font: inherit;
+  color: inherit;
+}
+input:focus, select:focus, textarea:focus, button:focus { outline: none; }
+
+/* ─── Page backdrop: viewport-wide ambient layer ────────── */
+.page-backdrop {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+.page-backdrop > .aura {
+  z-index: 0;
+}
+.page-backdrop .grain {
+  position: absolute;
+  inset: 0;
+}
+
+/* ─── Stage: centered content column on every viewport ─── */
+.stage {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.stage-content {
+  position: relative;
+  z-index: 5;
+  padding: 22px 22px 28px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 768px) {
+  .stage-content {
+    padding: 32px 28px 40px;
+  }
+}
+
+/* ─── Wordmark: visible on desktop only, sits next to the stage ─ */
+.wordmark {
+  display: none;
+}
+@media (min-width: 1100px) {
+  .wordmark {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    position: fixed;
+    top: 48px;
+    left: 48px;
+    z-index: 1;
+    pointer-events: none;
+    color: var(--lilac-300);
+  }
+  .wordmark .mark {
+    font-family: var(--sans);
+    font-weight: 800;
+    font-size: 12px;
+    letter-spacing: 0.16em;
+    text-transform: lowercase;
+    color: var(--text-dim);
+  }
+  .wordmark .tagline {
+    font-family: var(--hand);
+    font-size: 22px;
+    color: var(--lilac-300);
+    opacity: 0.7;
+    line-height: 1;
+    transform: rotate(-2deg);
+  }
+}

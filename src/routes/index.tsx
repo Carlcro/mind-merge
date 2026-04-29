@@ -1,14 +1,739 @@
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { id } from '@instantdb/react'
+import { useMemo, useState } from 'react'
+import { db } from '../lib/instant'
+import {
+  UserPickerChip,
+  useCurrentUser,
+} from '../features/auth/currentUser'
+import {
+  Avatar,
+  Halves,
+  Word,
+  toneFromName,
+} from '../components/primitives'
 
-export const Route = createFileRoute('/')({ component: Home })
+export const Route = createFileRoute('/')({ component: Lobby })
 
-function Home() {
+const WEEKDAY = [
+  'sunday',
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+]
+
+function Lobby() {
+  const { user } = useCurrentUser()
+
   return (
-    <div className="p-8">
-      <h1 className="text-4xl font-bold">Welcome to TanStack Start</h1>
-      <p className="mt-4 text-lg">
-        Edit <code>src/routes/index.tsx</code> to get started.
+    <div className="stage">
+      <div className="stage-content">
+        <Header user={user} />
+        {user ? (
+          <LobbyForUser userId={user.id} userName={user.displayName} />
+        ) : (
+          <NoUser />
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Header({ user }: { user: { displayName: string } | null }) {
+  const today = WEEKDAY[new Date().getDay()] ?? 'today'
+  return (
+    <div
+      style={{
+        display: 'flex',
+        alignItems: 'flex-start',
+        justifyContent: 'space-between',
+        gap: 12,
+        marginBottom: 18,
+      }}
+    >
+      <div>
+        <div className="eyebrow">{today}</div>
+        <div className="display" style={{ fontSize: 32, marginTop: 2 }}>
+          hi{' '}
+          {user ? (
+            <span
+              className="display-italic"
+              style={{
+                color: 'var(--pink-400)',
+                fontSize: 42,
+                display: 'inline-block',
+                transform: 'rotate(-4deg)',
+                marginLeft: 6,
+              }}
+            >
+              {user.displayName.toLowerCase()}!
+            </span>
+          ) : (
+            <span
+              className="display-italic"
+              style={{ color: 'var(--lilac-400)', fontSize: 42, marginLeft: 6 }}
+            >
+              there.
+            </span>
+          )}
+        </div>
+      </div>
+      <UserPickerChip />
+    </div>
+  )
+}
+
+function NoUser() {
+  return (
+    <div
+      style={{
+        flex: 1,
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'center',
+        alignItems: 'center',
+        gap: 18,
+        textAlign: 'center',
+      }}
+    >
+      <Halves size={120} state="apart" />
+      <div>
+        <div className="eyebrow" style={{ color: 'var(--pink-300)' }}>
+          who's playing?
+        </div>
+        <h2 className="display" style={{ fontSize: 28, margin: '6px 0 0' }}>
+          pick or create a user{' '}
+          <span
+            className="display-italic"
+            style={{ color: 'var(--pink-400)', fontSize: 32 }}
+          >
+            up there ↗
+          </span>
+        </h2>
+      </div>
+      <p
+        style={{
+          fontSize: 13,
+          color: 'var(--text-dim)',
+          maxWidth: 260,
+          lineHeight: 1.5,
+        }}
+      >
+        tip: open a second window with{' '}
+        <code
+          style={{
+            fontFamily: 'var(--mono)',
+            color: 'var(--pink-300)',
+          }}
+        >
+          ?user=&lt;id&gt;
+        </code>{' '}
+        to play against yourself.
       </p>
     </div>
   )
+}
+
+type LobbyGame = {
+  id: string
+  status: string
+  winningWord?: string | null
+  updatedAt?: number
+  player1: { id: string; displayName: string } | null
+  player2: { id: string; displayName: string } | null
+  rounds: Array<{
+    id: string
+    roundNumber: number
+    player1Word?: string | null
+    player2Word?: string | null
+    player1Submitted: boolean
+    player2Submitted: boolean
+    completedAt?: number | null
+  }>
+}
+
+function LobbyForUser({
+  userId,
+  userName,
+}: {
+  userId: string
+  userName: string
+}) {
+  // Query through the user's reverse links — InstantDB's type validator
+  // currently rejects `or` combined with dotted-path filters in `where`.
+  const { data, isLoading, error } = db.useQuery({
+    users: {
+      $: { where: { id: userId } },
+      gamesAsPlayer1: { player1: {}, player2: {}, rounds: {} },
+      gamesAsPlayer2: { player1: {}, player2: {}, rounds: {} },
+    },
+  })
+
+  const games = useMemo<LobbyGame[]>(() => {
+    const u = data?.users?.[0]
+    if (!u) return []
+    const merged = [
+      ...(u.gamesAsPlayer1 ?? []),
+      ...(u.gamesAsPlayer2 ?? []),
+    ] as unknown as LobbyGame[]
+    return merged.sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
+  }, [data])
+
+  const active = games.filter((g) => g.status === 'active')
+  const won = games.filter((g) => g.status === 'won')
+  const yourTurnCount = active.filter((g) => isYourTurn(g, userId)).length
+
+  return (
+    <>
+      {error && (
+        <div
+          style={{
+            padding: 12,
+            border: '1px solid rgba(241,76,76,0.4)',
+            background: 'rgba(241,76,76,0.1)',
+            borderRadius: 12,
+            color: '#f8b6b6',
+            fontSize: 13,
+            marginBottom: 14,
+          }}
+        >
+          {error.message}
+        </div>
+      )}
+
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          marginBottom: 10,
+        }}
+      >
+        <span className="pulse" />
+        <span className="eyebrow" style={{ color: 'var(--pink-300)' }}>
+          your turn · {yourTurnCount}
+        </span>
+      </div>
+
+      {isLoading && active.length === 0 && (
+        <div className="surf" style={{ padding: 14, fontSize: 13, color: 'var(--text-dim)' }}>
+          loading…
+        </div>
+      )}
+
+      {active.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 18 }}>
+          {active.map((g) => (
+            <ActiveGameSticker key={g.id} game={g} userId={userId} />
+          ))}
+        </div>
+      )}
+
+      {!isLoading && active.length === 0 && (
+        <div
+          className="surf"
+          style={{
+            padding: 18,
+            textAlign: 'center',
+            color: 'var(--text-dim)',
+            fontSize: 13,
+            marginBottom: 18,
+          }}
+        >
+          no active games — start one below.
+        </div>
+      )}
+
+      <FriendsRow currentUserId={userId} />
+
+      <div style={{ flex: 1, minHeight: 18 }} />
+
+      <NewGameLauncher currentUserId={userId} currentUserName={userName} />
+
+      {won.length > 0 && (
+        <div style={{ marginTop: 22 }}>
+          <div className="eyebrow" style={{ marginBottom: 8 }}>
+            merged ({won.length})
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
+            {won.map((g, i) => (
+              <WonRow key={g.id} game={g} currentUserId={userId} index={i} />
+            ))}
+          </div>
+        </div>
+      )}
+    </>
+  )
+}
+
+function isYourTurn(g: LobbyGame, userId: string): boolean {
+  const current = currentRound(g)
+  if (!current) return false
+  const isP1 = g.player1?.id === userId
+  const meSub = isP1 ? current.player1Submitted : current.player2Submitted
+  return !meSub
+}
+
+function currentRound(g: LobbyGame) {
+  if (!g.rounds || g.rounds.length === 0) return null
+  return [...g.rounds].sort((a, b) => b.roundNumber - a.roundNumber)[0]
+}
+
+function previousAnchors(g: LobbyGame): { a: string; b: string } | null {
+  const rs = [...(g.rounds ?? [])].sort((a, b) => b.roundNumber - a.roundNumber)
+  for (const r of rs) {
+    if (r.completedAt && r.player1Word && r.player2Word) {
+      return { a: r.player1Word, b: r.player2Word }
+    }
+  }
+  return null
+}
+
+function ActiveGameSticker({
+  game,
+  userId,
+}: {
+  game: LobbyGame
+  userId: string
+}) {
+  const isP1 = game.player1?.id === userId
+  const opponent = isP1 ? game.player2 : game.player1
+  const opponentName = opponent?.displayName ?? 'unknown'
+  const round = currentRound(game)
+  const yourTurn = isYourTurn(game, userId)
+  const anchors = previousAnchors(game)
+
+  if (yourTurn) {
+    return (
+      <div
+        className="your-turn-cell"
+        onMouseMove={(e) => {
+          const rect = e.currentTarget.getBoundingClientRect()
+          const x = (e.clientX - rect.left) / rect.width
+          const y = (e.clientY - rect.top) / rect.height
+          e.currentTarget.style.setProperty('--mouse-x', String(x))
+          e.currentTarget.style.setProperty('--mouse-y', String(y))
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.removeProperty('--mouse-x')
+          e.currentTarget.style.removeProperty('--mouse-y')
+        }}
+      >
+        <span className="aurora-glow" aria-hidden />
+        <Link
+          to="/game/$gameId"
+          params={{ gameId: game.id }}
+          style={{ textDecoration: 'none', color: 'inherit' }}
+        >
+          <div
+            className="sticker sticker-pink sticker-action your-turn-card"
+            style={{ padding: 18 }}
+          >
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: anchors ? 14 : 4,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Avatar name={opponentName} tone={toneFromName(opponentName)} />
+              <div>
+                <div
+                  style={{
+                    fontWeight: 800,
+                    fontSize: 16,
+                    color: 'var(--navy-900)',
+                  }}
+                >
+                  {opponentName}
+                </div>
+                <div
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 700,
+                    color: 'rgba(12,15,36,0.55)',
+                  }}
+                >
+                  round {round?.roundNumber ?? 1}
+                </div>
+              </div>
+            </div>
+            <span className="point-hand" style={{ fontSize: 24 }}>👉</span>
+          </div>
+          {anchors ? (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'baseline',
+                justifyContent: 'center',
+                gap: 14,
+                padding: '4px 0',
+              }}
+            >
+              <Word size={28} color="var(--navy-900)">
+                {anchors.a}
+              </Word>
+              <span style={{ color: 'var(--navy-900)', fontSize: 20, opacity: 0.4 }}>·</span>
+              <Word size={28} color="var(--navy-900)">
+                {anchors.b}
+              </Word>
+            </div>
+          ) : (
+            <div
+              style={{
+                textAlign: 'center',
+                color: 'var(--navy-900)',
+                fontFamily: 'var(--hand)',
+                fontSize: 22,
+                opacity: 0.7,
+              }}
+            >
+              first word!
+            </div>
+          )}
+          </div>
+        </Link>
+      </div>
+    )
+  }
+
+  return (
+    <Link
+      to="/game/$gameId"
+      params={{ gameId: game.id }}
+      style={{ textDecoration: 'none', color: 'inherit' }}
+    >
+      <div
+        className="sticker sticker-action their-turn-card"
+        style={{
+          padding: '14px 16px',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 12,
+          background: 'var(--navy-700)',
+          borderColor: 'var(--lilac-400)',
+          boxShadow: '3px 3px 0 var(--lilac-400)',
+        }}
+      >
+        <Avatar name={opponentName} tone="lilac" size={36} />
+        <div style={{ flex: 1 }}>
+          <div style={{ fontWeight: 800, fontSize: 14 }}>{opponentName}</div>
+          <div
+            style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-dim)' }}
+          >
+            their turn · round {round?.roundNumber ?? 1}
+          </div>
+        </div>
+        <div style={{ fontSize: 20, color: 'var(--text-faint)' }}>···</div>
+      </div>
+    </Link>
+  )
+}
+
+function FriendsRow({ currentUserId }: { currentUserId: string }) {
+  const { data } = db.useQuery({ users: {} })
+  const others = (data?.users ?? []).filter((u) => u.id !== currentUserId)
+  if (others.length === 0) return null
+  return (
+    <>
+      <div className="eyebrow" style={{ marginBottom: 10 }}>
+        friends
+      </div>
+      <div style={{ display: 'flex', gap: 14, overflowX: 'auto', paddingBottom: 4 }}>
+        {others.slice(0, 12).map((u) => (
+          <div
+            key={u.id}
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 6,
+              flexShrink: 0,
+            }}
+          >
+            <Avatar name={u.displayName} tone={toneFromName(u.displayName)} size={50} />
+            <div
+              style={{
+                fontSize: 12,
+                fontWeight: 700,
+                color: 'var(--text-dim)',
+                maxWidth: 64,
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {u.displayName}
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
+  )
+}
+
+function NewGameLauncher({
+  currentUserId,
+  currentUserName,
+}: {
+  currentUserId: string
+  currentUserName: string
+}) {
+  const [open, setOpen] = useState(false)
+  if (!open) {
+    return (
+      <button
+        type="button"
+        className="btn btn-primary btn-large"
+        onClick={() => setOpen(true)}
+        style={{ width: '100%', marginTop: 8 }}
+      >
+        + start a game
+      </button>
+    )
+  }
+  return (
+    <NewGamePanel
+      currentUserId={currentUserId}
+      currentUserName={currentUserName}
+      onCancel={() => setOpen(false)}
+    />
+  )
+}
+
+function NewGamePanel({
+  currentUserId,
+  currentUserName: _currentUserName,
+  onCancel,
+}: {
+  currentUserId: string
+  currentUserName: string
+  onCancel: () => void
+}) {
+  const { data } = db.useQuery({ users: {} })
+  const others = (data?.users ?? []).filter((u) => u.id !== currentUserId)
+  const [opponentId, setOpponentId] = useState('')
+  const [creating, setCreating] = useState(false)
+  const navigate = useNavigate()
+
+  const create = async () => {
+    if (!opponentId) return
+    setCreating(true)
+    try {
+      const gameId = id()
+      const roundId = id()
+      const now = Date.now()
+      await db.transact([
+        db.tx.games[gameId]
+          .update({
+            status: 'active',
+            createdAt: now,
+            updatedAt: now,
+          })
+          .link({ player1: currentUserId, player2: opponentId }),
+        db.tx.rounds[roundId]
+          .update({
+            roundNumber: 1,
+            player1Submitted: false,
+            player2Submitted: false,
+          })
+          .link({ game: gameId }),
+      ])
+      navigate({ to: '/game/$gameId', params: { gameId } })
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  return (
+    <div
+      className="surf"
+      style={{
+        padding: 16,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 12,
+        marginTop: 8,
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between' }}>
+        <div className="display" style={{ fontSize: 24 }}>
+          merge{' '}
+          <span
+            className="display-italic"
+            style={{ color: 'var(--pink-400)', fontSize: 30 }}
+          >
+            with…
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="chip"
+          style={{ cursor: 'pointer' }}
+        >
+          cancel
+        </button>
+      </div>
+      {others.length === 0 ? (
+        <div
+          style={{
+            fontSize: 13,
+            color: 'var(--text-dim)',
+            padding: '8px 0',
+          }}
+        >
+          no other users yet — create one with the picker up top, or open a second window with{' '}
+          <code style={{ fontFamily: 'var(--mono)', color: 'var(--pink-300)' }}>
+            ?user=…
+          </code>
+          .
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 240, overflowY: 'auto' }}>
+          {others.map((u) => {
+            const selected = u.id === opponentId
+            return (
+              <button
+                key={u.id}
+                type="button"
+                onClick={() => setOpponentId(u.id)}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 14,
+                  padding: '10px 12px',
+                  borderRadius: 16,
+                  background: selected ? 'rgba(241,197,203,0.14)' : 'transparent',
+                  border: selected
+                    ? '2px solid var(--pink-400)'
+                    : '2px solid transparent',
+                  textAlign: 'left',
+                  cursor: 'pointer',
+                  color: 'inherit',
+                }}
+              >
+                <Avatar
+                  name={u.displayName}
+                  tone={toneFromName(u.displayName)}
+                  size={42}
+                />
+                <div style={{ flex: 1 }}>
+                  <div style={{ fontWeight: 800, fontSize: 16 }}>
+                    {u.displayName}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 600,
+                      color: 'var(--text-dim)',
+                    }}
+                  >
+                    tap to select
+                  </div>
+                </div>
+                {selected && <span style={{ fontSize: 22 }}>✓</span>}
+              </button>
+            )
+          })}
+        </div>
+      )}
+      <button
+        type="button"
+        className="btn btn-primary btn-large"
+        disabled={!opponentId || creating}
+        onClick={create}
+        style={{ width: '100%' }}
+      >
+        {creating
+          ? 'starting…'
+          : opponentId
+            ? `start with ${others.find((u) => u.id === opponentId)?.displayName ?? ''} →`
+            : 'pick someone →'}
+      </button>
+    </div>
+  )
+}
+
+function WonRow({
+  game,
+  currentUserId,
+  index,
+}: {
+  game: LobbyGame
+  currentUserId: string
+  index: number
+}) {
+  const isP1 = game.player1?.id === currentUserId
+  const opponent = isP1 ? game.player2 : game.player1
+  const name = opponent?.displayName ?? 'unknown'
+  const tone = toneFromName(name)
+  const rounds = game.rounds?.length ?? 0
+  return (
+    <Link
+      to="/game/$gameId"
+      params={{ gameId: game.id }}
+      style={{ textDecoration: 'none', color: 'inherit' }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 14,
+          padding: '12px 0',
+          borderTop: index === 0 ? 'none' : '1px solid var(--line)',
+        }}
+      >
+        <Avatar name={name} tone={tone} size={40} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+            <span style={{ fontWeight: 800, fontSize: 15 }}>{name}</span>
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                color: 'var(--text-faint)',
+                fontFamily: 'var(--mono)',
+              }}
+            >
+              {game.updatedAt ? relativeDate(game.updatedAt) : ''}
+            </span>
+          </div>
+          <div
+            style={{
+              fontSize: 12,
+              fontWeight: 600,
+              color: 'var(--text-dim)',
+              marginTop: 2,
+            }}
+          >
+            {rounds} {rounds === 1 ? 'round' : 'rounds'} · merged 🎉
+          </div>
+        </div>
+        {game.winningWord ? (
+          <Word size={24} color="var(--pink-300)">
+            {game.winningWord}
+          </Word>
+        ) : (
+          <span style={{ fontSize: 14, color: 'var(--text-faint)' }}>—</span>
+        )}
+      </div>
+    </Link>
+  )
+}
+
+function relativeDate(ts: number): string {
+  const diff = Date.now() - ts
+  const day = 86400000
+  if (diff < day) return 'today'
+  if (diff < 2 * day) return 'yesterday'
+  const days = Math.floor(diff / day)
+  if (days < 7) return `${days}d ago`
+  const d = new Date(ts)
+  return `${d.getDate()}/${d.getMonth() + 1}`
 }

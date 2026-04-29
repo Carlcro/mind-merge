@@ -2,6 +2,7 @@ import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
 
+import { PageBackdrop } from '../components/primitives'
 import appCss from '../styles.css?url'
 
 export const Route = createRootRoute({
@@ -15,7 +16,7 @@ export const Route = createRootRoute({
         content: 'width=device-width, initial-scale=1',
       },
       {
-        title: 'TanStack Start Starter',
+        title: 'Mind Merge',
       },
     ],
     links: [
@@ -35,6 +36,11 @@ function RootDocument({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body>
+        <PageBackdrop />
+        <div className="wordmark" aria-hidden>
+          <span className="mark">✦ mind merge ✦</span>
+          <span className="tagline">two minds. one word!</span>
+        </div>
         {children}
         <TanStackDevtools
           config={{
