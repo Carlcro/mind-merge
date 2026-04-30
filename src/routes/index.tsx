@@ -195,66 +195,69 @@ function LobbyForUser({
         </div>
       )}
 
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          marginBottom: 10,
-        }}
-      >
-        <span className="eyebrow" style={{ color: 'var(--pink-300)' }}>
-          minds merging · {active.length}
-        </span>
-      </div>
-
-      {isLoading && active.length === 0 && (
-        <div className="surf" style={{ padding: 14, fontSize: 13, color: 'var(--text-dim)' }}>
-          loading…
-        </div>
-      )}
-
-      {active.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 18 }}>
-          {active.map((g) => (
-            <ActiveGameSticker key={g.id} game={g} userId={userId} />
-          ))}
-        </div>
-      )}
-
-      {!isLoading && active.length === 0 && (
+      {/* Scrollable history area — active games, friends, and the merged
+          archive all live here. The new-game button stays pinned below
+          so the primary action is always reachable on small screens. */}
+      <div className="scroll-y" style={{ marginBottom: 14 }}>
         <div
-          className="surf"
           style={{
-            padding: 18,
-            textAlign: 'center',
-            color: 'var(--text-dim)',
-            fontSize: 13,
-            marginBottom: 18,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            marginBottom: 10,
           }}
         >
-          no active games — start one below.
+          <span className="eyebrow" style={{ color: 'var(--pink-300)' }}>
+            minds merging · {active.length}
+          </span>
         </div>
-      )}
 
-      <FriendsRow games={games} currentUserId={userId} />
-
-      <div style={{ flex: 1, minHeight: 18 }} />
-
-      <NewGameLauncher currentUserId={userId} currentUserName={userName} />
-
-      {won.length > 0 && (
-        <div style={{ marginTop: 22 }}>
-          <div className="eyebrow" style={{ marginBottom: 8 }}>
-            merged ({won.length})
+        {isLoading && active.length === 0 && (
+          <div className="surf" style={{ padding: 14, fontSize: 13, color: 'var(--text-dim)' }}>
+            loading…
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            {won.map((g, i) => (
-              <WonRow key={g.id} game={g} currentUserId={userId} index={i} />
+        )}
+
+        {active.length > 0 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 18 }}>
+            {active.map((g) => (
+              <ActiveGameSticker key={g.id} game={g} userId={userId} />
             ))}
           </div>
-        </div>
-      )}
+        )}
+
+        {!isLoading && active.length === 0 && (
+          <div
+            className="surf"
+            style={{
+              padding: 18,
+              textAlign: 'center',
+              color: 'var(--text-dim)',
+              fontSize: 13,
+              marginBottom: 18,
+            }}
+          >
+            no active games — start one below.
+          </div>
+        )}
+
+        <FriendsRow games={games} currentUserId={userId} />
+
+        {won.length > 0 && (
+          <div style={{ marginTop: 22 }}>
+            <div className="eyebrow" style={{ marginBottom: 8 }}>
+              merged ({won.length})
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              {won.map((g, i) => (
+                <WonRow key={g.id} game={g} currentUserId={userId} index={i} />
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <NewGameLauncher currentUserId={userId} currentUserName={userName} />
     </>
   )
 }

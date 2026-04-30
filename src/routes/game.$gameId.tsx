@@ -550,12 +550,14 @@ function ActiveRoundScreen({
         }}
       >
         {olderHistory.length > 0 && (
-          <PathHistory
-            rows={olderHistory}
-            isPlayer1={isPlayer1}
-            userId={userId}
-            onReact={onReact}
-          />
+          <div className="scroll-y">
+            <PathHistory
+              rows={olderHistory}
+              isPlayer1={isPlayer1}
+              userId={userId}
+              onReact={onReact}
+            />
+          </div>
         )}
 
         <div

@@ -44,7 +44,7 @@
 * { box-sizing: border-box; }
 
 html, body, #app {
-  min-height: 100%;
+  height: 100%;
 }
 
 body {
@@ -55,6 +55,10 @@ body {
   font-weight: 600;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  /* PWA-style single-screen feel: the body itself never scrolls. Pages
+     that legitimately need scroll handle it internally on stage-content. */
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 /* ─── Type ─────────────────────────────────────────────── */
@@ -719,10 +723,15 @@ input:focus, select:focus, textarea:focus, button:focus { outline: none; }
   width: 100%;
   max-width: 520px;
   margin: 0 auto;
-  min-height: 100vh;
-  /* dvh tracks the visual viewport so the on-screen keyboard doesn't
-     push the submission field below the visible area on mobile. */
-  min-height: 100dvh;
+  /* Hard-cap to the visible viewport so onboarding screens fit cleanly
+     on a phone with no page scrollbar. dvh tracks browser chrome and
+     the on-screen keyboard. The body's overflow:hidden handles
+     viewport clipping; we deliberately don't clip the stage itself so
+     each screen's atmospheric Orbs (positioned with negative offsets)
+     can bleed past the stage column on desktop and blend with the
+     PageBackdrop layer behind. */
+  height: 100vh;
+  height: 100dvh;
   display: flex;
   flex-direction: column;
 }
@@ -730,8 +739,9 @@ input:focus, select:focus, textarea:focus, button:focus { outline: none; }
 .stage-content {
   position: relative;
   z-index: 5;
-  padding: 22px 22px 28px;
+  padding: 16px 18px 20px;
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }
@@ -740,6 +750,20 @@ input:focus, select:focus, textarea:focus, button:focus { outline: none; }
   .stage-content {
     padding: 32px 28px 40px;
   }
+}
+
+/* Utility for scrollable inner regions (lobby history, game word ladder).
+   Hides the scrollbar visually for a cleaner PWA feel — content still
+   scrolls naturally on touch and via wheel. */
+.scroll-y {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.scroll-y::-webkit-scrollbar {
+  display: none;
 }
 
 /* ─── Win celebration ──────────────────────────────────────────
