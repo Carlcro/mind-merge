@@ -168,6 +168,40 @@ body {
 .chip.pink { background: rgba(241, 197, 203, 0.14); border-color: rgba(241, 197, 203, 0.3); color: var(--pink-300); }
 .chip.lilac { background: rgba(185, 184, 224, 0.12); border-color: rgba(185, 184, 224, 0.28); color: var(--lilac-300); }
 
+/* ─── Back-to-lobby chip ─────────────────────────────────
+   Pill-shaped link sitting in the top bar of the game page.
+   Slides its arrow leftward on hover/tap so the gesture
+   reads as "go back" instead of "click here". */
+.back-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px 7px 11px;
+  border-radius: var(--radius-pill);
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  text-transform: lowercase;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1.5px solid var(--line);
+  color: var(--text-dim);
+  text-decoration: none;
+  transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.18s ease;
+  cursor: pointer;
+}
+.back-chip svg {
+  transition: transform 0.18s cubic-bezier(0.32, 0.72, 0, 1);
+  flex-shrink: 0;
+}
+.back-chip:hover {
+  background: rgba(185, 184, 224, 0.12);
+  border-color: rgba(185, 184, 224, 0.28);
+  color: var(--lilac-300);
+}
+.back-chip:hover svg { transform: translateX(-2px); }
+.back-chip:active { transform: translateY(1px); }
+
 /* ─── Avatars ──────────────────────────────────────────── */
 .av {
   width: 40px; height: 40px;
@@ -534,118 +568,27 @@ body {
   will-change: transform;
 }
 
-/* ─── Breathing aurora under the your-turn card ────────────
-   Three @property-registered gradient origins drift at different speeds,
-   plus a slow spread pulse, so the bloom is never the same shape twice.
-   On hover the aura swells, saturates, and follows the cursor's position
-   via CSS custom properties set inline by an onMouseMove handler. */
-
-@property --aurora-x1 { syntax: '<percentage>'; inherits: false; initial-value: 22%; }
-@property --aurora-y1 { syntax: '<percentage>'; inherits: false; initial-value: 32%; }
-@property --aurora-x2 { syntax: '<percentage>'; inherits: false; initial-value: 78%; }
-@property --aurora-y2 { syntax: '<percentage>'; inherits: false; initial-value: 70%; }
-@property --aurora-x3 { syntax: '<percentage>'; inherits: false; initial-value: 50%; }
-@property --aurora-y3 { syntax: '<percentage>'; inherits: false; initial-value: 50%; }
-@property --aurora-spread { syntax: '<percentage>'; inherits: false; initial-value: 60%; }
-
-.your-turn-cell {
-  position: relative;
-}
-.your-turn-cell > a {
-  position: relative;
-  z-index: 1;
-  display: block;
-  text-decoration: none;
-  color: inherit;
-}
-
-.aurora-glow {
-  position: absolute;
-  inset: -16px -8px -22px -8px;
-  z-index: 0;
-  pointer-events: none;
-  border-radius: 60%;
-  --mouse-x: 0.5;
-  --mouse-y: 0.5;
-  background:
-    radial-gradient(
-      circle at var(--aurora-x1) var(--aurora-y1),
-      var(--pink-500) 0%,
-      transparent var(--aurora-spread)
-    ),
-    radial-gradient(
-      circle at var(--aurora-x2) var(--aurora-y2),
-      var(--lilac-400) 0%,
-      transparent 65%
-    ),
-    radial-gradient(
-      circle at var(--aurora-x3) var(--aurora-y3),
-      var(--pink-300) 0%,
-      transparent 50%
-    );
-  filter: blur(26px) saturate(1.05);
-  opacity: 0;
-  transition:
-    opacity 320ms ease,
-    filter 380ms ease,
-    transform 360ms cubic-bezier(0.32, 0.72, 0, 1);
-  animation:
-    aurora-drift-1 9.4s ease-in-out infinite,
-    aurora-drift-2 13.7s ease-in-out infinite,
-    aurora-drift-3 11.1s ease-in-out infinite,
-    aurora-spread 7.6s ease-in-out infinite;
-  will-change: transform, filter, opacity;
-}
-
-@keyframes aurora-drift-1 {
-  0%, 100% { --aurora-x1: 18%; --aurora-y1: 28%; }
-  50%      { --aurora-x1: 74%; --aurora-y1: 64%; }
-}
-@keyframes aurora-drift-2 {
-  0%, 100% { --aurora-x2: 80%; --aurora-y2: 72%; }
-  50%      { --aurora-x2: 28%; --aurora-y2: 22%; }
-}
-@keyframes aurora-drift-3 {
-  0%, 100% { --aurora-x3: 50%; --aurora-y3: 55%; }
-  33%      { --aurora-x3: 32%; --aurora-y3: 78%; }
-  66%      { --aurora-x3: 68%; --aurora-y3: 32%; }
-}
-@keyframes aurora-spread {
-  0%, 100% { --aurora-spread: 52%; }
-  50%      { --aurora-spread: 78%; }
-}
-
-.your-turn-cell:hover .aurora-glow {
-  opacity: 1;
-  filter: blur(34px) saturate(1.3);
-  transform:
-    translate(
-      calc((var(--mouse-x) - 0.5) * 16px),
-      calc((var(--mouse-y) - 0.5) * 10px)
-    )
-    scale(1.04);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .aurora-glow {
-    animation: none;
-  }
-  .your-turn-cell:hover .aurora-glow {
-    transform: scale(1.04);
-    transition: transform 240ms ease, opacity 240ms ease, filter 240ms ease;
-  }
-}
+/* ─── Your-turn card glow ──────────────────────────────────
+   Soft pink halo via box-shadow — same technique as .btn-primary, which
+   doesn't get clipped by overflow ancestors the way filter:blur does. */
 
 .your-turn-card {
   transform: rotate(-1deg);
+  box-shadow:
+    4px 4px 0 var(--navy-900),
+    0 6px 20px -2px rgba(241, 197, 203, 0.5);
 }
 .your-turn-card:hover {
   transform: rotate(1.2deg) translateY(-5px);
-  box-shadow: 8px 9px 0 var(--navy-900);
+  box-shadow:
+    8px 9px 0 var(--navy-900),
+    0 12px 28px -4px var(--pink-500);
 }
 .your-turn-card:active {
   transform: rotate(-0.5deg) translateY(2px);
-  box-shadow: 2px 2px 0 var(--navy-900);
+  box-shadow:
+    2px 2px 0 var(--navy-900),
+    0 4px 14px -2px rgba(241, 197, 203, 0.45);
   transition-duration: 90ms;
 }
 

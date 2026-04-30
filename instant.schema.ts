@@ -49,6 +49,16 @@ const _schema = i.schema({
       userAgent: i.string().optional(),
       createdAt: i.number().indexed(),
     }),
+
+    // Two-sided friendship. Created in `pending` state by the requester;
+    // moves to `accepted` when the recipient confirms. Declines delete the
+    // row. Direction (requester/recipient) is preserved so the UI can show
+    // "X wants to be friends" with the right framing.
+    friendships: i.entity({
+      status: i.string().indexed(),
+      createdAt: i.number().indexed(),
+      acceptedAt: i.number().optional(),
+    }),
   },
 
   links: {
@@ -82,6 +92,14 @@ const _schema = i.schema({
     pushSubscriptionUser: {
       forward: { on: 'pushSubscriptions', has: 'one', label: 'user' },
       reverse: { on: 'users', has: 'many', label: 'pushSubscriptions' },
+    },
+    friendshipRequester: {
+      forward: { on: 'friendships', has: 'one', label: 'requester' },
+      reverse: { on: 'users', has: 'many', label: 'sentFriendRequests' },
+    },
+    friendshipRecipient: {
+      forward: { on: 'friendships', has: 'one', label: 'recipient' },
+      reverse: { on: 'users', has: 'many', label: 'receivedFriendRequests' },
     },
   },
 })

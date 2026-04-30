@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Mind Merge — re-imagined</title>
+<link rel="stylesheet" href="tokens.css?v=3" />
+<style>
+  html, body { margin:0; padding:0; background:#0c0f24; }
+</style>
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel" src="design-canvas.jsx"></script>
+<script type="text/babel" src="tweaks-panel.jsx"></script>
+<script type="text/babel" src="primitives.jsx"></script>
+<script type="text/babel" src="screens-onboarding.jsx"></script>
+<script type="text/babel" src="screens-home.jsx"></script>
+<script type="text/babel" src="screens-game.jsx"></script>
+<script type="text/babel" src="screens-flow.jsx"></script>
+<script type="text/babel">
+const TWEAKS = /*EDITMODE-BEGIN*/{
+  "accent": "pink",
+  "navy": "lift"
+}/*EDITMODE-END*/;
+
+function App() {
+  const [tweaks, setTweak] = useTweaks(TWEAKS);
+
+  React.useEffect(() => {
+    const root = document.documentElement;
+    const accents = {
+      pink:    { base:'#f1c5cb', light:'#f8d6db', deep:'#ea9da7' },
+      coral:   { base:'#f3a89a', light:'#f8c5b8', deep:'#e88671' },
+      butter:  { base:'#f4d77a', light:'#fae8a8', deep:'#e6bf4a' },
+      mint:    { base:'#bce3c5', light:'#dbf0e0', deep:'#92cca0' },
+    };
+    const navys = {
+      default: { 900:'#141833', 800:'#1f2547', 700:'#2a3158' },
+      deep:    { 900:'#0a0d1f', 800:'#141833', 700:'#222a52' },
+      lift:    { 900:'#1f2547', 800:'#283063', 700:'#3a4170' },
+    };
+    const a = accents[tweaks.accent] || accents.pink;
+    const n = navys[tweaks.navy] || navys.default;
+    root.style.setProperty('--pink-300', a.light);
+    root.style.setProperty('--pink-400', a.base);
+    root.style.setProperty('--pink-500', a.deep);
+    root.style.setProperty('--navy-900', n[900]);
+    root.style.setProperty('--navy-800', n[800]);
+    root.style.setProperty('--navy-700', n[700]);
+  }, [tweaks.accent, tweaks.navy]);
+
+  return (
+    <>
+      <DesignCanvas>
+
+        <DCSection id="overview" title="Mind Merge" subtitle="A cartoony, playful re-imagining. DynaPuff meets Nunito. Navy void, pink warmth, sticker shadows.">
+          <DCArtboard id="story" label="Game flow · the journey" width={760} height={300}>
+            <Storyboard/>
+          </DCArtboard>
+          <DCArtboard id="merge" label="Win moment · brains merge" width={300} height={300}>
+            <BrainMergeAnim/>
+          </DCArtboard>
+          <DCArtboard id="palette" label="Type & palette" width={360} height={300}>
+            <PaletteCard/>
+          </DCArtboard>
+        </DCSection>
+
+        <DCSection id="onboarding" title="Onboarding" subtitle="Welcome screen, sign-in, intro pages, name picker">
+          <DCArtboard id="ob-a" label="A · welcome split" width={360} height={720}><OnboardA/></DCArtboard>
+          <DCArtboard id="ob-b" label="B · editorial sign-in" width={360} height={720}><OnboardB/></DCArtboard>
+          <DCArtboard id="ob-c" label="C · pager intro" width={360} height={720}><OnboardC/></DCArtboard>
+          <DCArtboard id="ob-d" label="D · pick a name" width={360} height={720}><OnboardD/></DCArtboard>
+        </DCSection>
+
+        <DCSection id="home" title="Home" subtitle="Three directions for the friends list">
+          <DCArtboard id="h-a" label="A · your turn hero" width={360} height={720}><HomeA/></DCArtboard>
+          <DCArtboard id="h-b" label="B · editorial list" width={360} height={720}><HomeB/></DCArtboard>
+          <DCArtboard id="h-c" label="C · spatial circle" width={360} height={720}><HomeC/></DCArtboard>
+        </DCSection>
+
+        <DCSection id="newgame" title="Start a game" subtitle="Pick someone, write the first word">
+          <DCArtboard id="ng-a" label="A · friend picker" width={360} height={720}><NewGameA/></DCArtboard>
+          <DCArtboard id="ng-b" label="B · first word" width={360} height={720}><FirstWordA/></DCArtboard>
+        </DCSection>
+
+        <DCSection id="game" title="Game in progress" subtitle="Two takes on the round-by-round flow">
+          <DCArtboard id="g-a" label="A · timeline + between card" width={360} height={720}><GameA/></DCArtboard>
+          <DCArtboard id="g-b" label="B · split-bleed columns" width={360} height={720}><GameB/></DCArtboard>
+        </DCSection>
+
+        <DCSection id="win" title="Merge moment" subtitle="The payoff — two halves become one">
+          <DCArtboard id="w-a" label="A · big merge" width={360} height={720}><WinA/></DCArtboard>
+          <DCArtboard id="w-b" label="B · merge + recap" width={360} height={720}><WinB/></DCArtboard>
+        </DCSection>
+
+        <DCSection id="rest" title="History & friend profile">
+          <DCArtboard id="hist" label="History" width={360} height={720}><HistoryA/></DCArtboard>
+          <DCArtboard id="prof" label="Friend profile" width={360} height={720}><FriendProfile/></DCArtboard>
+        </DCSection>
+
+      </DesignCanvas>
+
+      <TweaksPanel title="Tweaks">
+        <TweakSection title="Accent">
+          <TweakRadio
+            value={tweaks.accent}
+            onChange={v => setTweak('accent', v)}
+            options={[
+              { value:'pink', label:'Pink' },
+              { value:'coral', label:'Coral' },
+              { value:'butter', label:'Butter' },
+              { value:'mint', label:'Mint' },
+            ]}
+          />
+        </TweakSection>
+        <TweakSection title="Navy">
+          <TweakRadio
+            value={tweaks.navy}
+            onChange={v => setTweak('navy', v)}
+            options={[
+              { value:'deep', label:'Deep' },
+              { value:'default', label:'Default' },
+              { value:'lift', label:'Lifted' },
+            ]}
+          />
+        </TweakSection>
+      </TweaksPanel>
+    </>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>

@@ -115,6 +115,19 @@ export function notifyPartnerAlmost(opts: {
   })
 }
 
+export function notifyPartnerEnded(opts: {
+  partnerUserId: string
+  fromName: string
+  gameId: string
+}) {
+  return notifyUser(opts.partnerUserId, {
+    title: `${opts.fromName} ended the game`,
+    body: 'no merge this time.',
+    tag: `game-ended-${opts.gameId}`,
+    url: `/game/${opts.gameId}`,
+  })
+}
+
 export function notifyPartnerReaction(opts: {
   partnerUserId: string
   fromName: string

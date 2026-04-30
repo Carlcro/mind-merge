@@ -19,6 +19,7 @@ import {
 } from '../features/reactions/ReactionBar'
 import {
   notifyPartnerAlmost,
+  notifyPartnerEnded,
   notifyPartnerReaction,
   notifyPartnerWin,
   notifyPartnerYourTurn,
@@ -103,16 +104,22 @@ function TopBar() {
         marginBottom: 4,
       }}
     >
-      <Link
-        to="/"
-        style={{
-          fontSize: 22,
-          color: 'var(--text-dim)',
-          textDecoration: 'none',
-          fontWeight: 700,
-        }}
-      >
-        ←
+      <Link to="/" className="back-chip" aria-label="back to lobby">
+        <svg
+          width="14"
+          height="14"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
+          <path d="M13 5L6 12L13 19" />
+          <path d="M6 12H20" />
+        </svg>
+        <span>lobby</span>
       </Link>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
         <NotificationsBell />
@@ -254,6 +261,7 @@ function GameInner({
   const me = isPlayer1 ? game.player1 : game.player2
   const opponent = isPlayer1 ? game.player2 : game.player1
   const won = game.status === 'won'
+  const ended = game.status === 'ended'
   const currentRound = rounds[rounds.length - 1] ?? null
   const previousRound = rounds.length >= 2 ? rounds[rounds.length - 2] : null
   const completedRounds = rounds.filter((r) => r.completedAt != null)
@@ -292,6 +300,15 @@ function GameInner({
     return (
       <WonView
         game={game}
+        history={completedRounds}
+        userId={userId}
+        onReact={onReact}
+      />
+    )
+
+  if (ended)
+    return (
+      <EndedView
         history={completedRounds}
         userId={userId}
         onReact={onReact}
@@ -354,6 +371,80 @@ function GameInner({
   )
 }
 
+// ─── End-game control: subtle chip that opens an inline confirm ─────────
+// Sets game.status='ended' so neither player can keep submitting. Either
+// player can trigger it; the other gets a notification + sees the EndedView.
+function EndGameChip({
+  gameId,
+  meName,
+  opponentId,
+}: {
+  gameId: string
+  meName: string
+  opponentId: string
+}) {
+  const [confirming, setConfirming] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  const end = async () => {
+    setBusy(true)
+    try {
+      const now = Date.now()
+      await db.transact(
+        db.tx.games[gameId].update({ status: 'ended', updatedAt: now }),
+      )
+      void notifyPartnerEnded({
+        partnerUserId: opponentId,
+        fromName: meName,
+        gameId,
+      })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!confirming) {
+    return (
+      <button
+        type="button"
+        onClick={() => setConfirming(true)}
+        className="chip"
+        style={{ cursor: 'pointer' }}
+      >
+        end game
+      </button>
+    )
+  }
+
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+      <span
+        style={{ fontSize: 11, fontWeight: 700, color: 'var(--text-dim)' }}
+      >
+        end game?
+      </span>
+      <button
+        type="button"
+        onClick={end}
+        disabled={busy}
+        className="chip pink"
+        style={{ cursor: 'pointer' }}
+      >
+        {busy ? 'ending…' : 'yes, end'}
+      </button>
+      <button
+        type="button"
+        onClick={() => setConfirming(false)}
+        disabled={busy}
+        className="chip"
+        style={{ cursor: 'pointer' }}
+      >
+        cancel
+      </button>
+    </div>
+  )
+}
+
 // ─── First-round screen (FirstWordA layout) ─────────────────────────────
 function FirstWordScreen({
   game,
@@ -380,14 +471,17 @@ function FirstWordScreen({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          gap: 8,
           marginTop: 6,
           marginBottom: 10,
         }}
       >
         <span className="eyebrow">round 01</span>
-        <span className="eyebrow" style={{ color: 'var(--text-faint)' }}>
-          first word
-        </span>
+        <EndGameChip
+          gameId={game.id}
+          meName={me.displayName}
+          opponentId={opponent.id}
+        />
       </div>
 
       <div
@@ -513,6 +607,7 @@ function ActiveRoundScreen({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          gap: 8,
           marginTop: 6,
           marginBottom: 14,
         }}
@@ -523,6 +618,11 @@ function ActiveRoundScreen({
             {opponent.displayName.toLowerCase()} × you
           </span>
         </div>
+        <EndGameChip
+          gameId={game.id}
+          meName={me.displayName}
+          opponentId={opponent.id}
+        />
       </div>
 
       <div
@@ -1199,6 +1299,68 @@ function WonView({
   )
 }
 
+// ─── Ended view: a player gave up before the merge happened ─────────────
+// Calm, neutral counterpart to WonView — no celebration, just the path
+// they walked together and an invitation to start something new.
+function EndedView({
+  history,
+  userId,
+  onReact,
+}: {
+  history: Round[]
+  userId: string
+  onReact: (emoji: string) => void
+}) {
+  return (
+    <>
+      <div
+        style={{
+          flex: 1,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          textAlign: 'center',
+          gap: 18,
+          padding: '24px 0',
+        }}
+      >
+        <Halves size={120} state="apart" />
+        <div>
+          <div className="eyebrow" style={{ color: 'var(--lilac-300)' }}>
+            game ended
+          </div>
+          <h1 className="display" style={{ fontSize: 36, margin: '8px 0 0' }}>
+            no merge{' '}
+            <span
+              className="display-italic"
+              style={{ color: 'var(--lilac-400)', fontSize: 44 }}
+            >
+              this time.
+            </span>
+          </h1>
+        </div>
+        <p
+          style={{
+            margin: 0,
+            fontSize: 13,
+            color: 'var(--text-dim)',
+            maxWidth: 240,
+            lineHeight: 1.5,
+          }}
+        >
+          {history.length === 0
+            ? 'no rounds played.'
+            : `${history.length} ${history.length === 1 ? 'round' : 'rounds'} together — start a new one when you're ready.`}
+        </p>
+      </div>
+      {history.length > 0 && (
+        <PathView history={history} userId={userId} onReact={onReact} />
+      )}
+    </>
+  )
+}
+
 function PathView({
   history,
   userId,
@@ -1391,7 +1553,7 @@ function useResolution({
 
   useEffect(() => {
     if (!isLeader) return
-    if (game.status === 'won') return
+    if (game.status !== 'active') return
 
     const ready = rounds.find(
       (r) =>

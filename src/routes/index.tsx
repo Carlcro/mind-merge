@@ -13,6 +13,14 @@ import {
   Word,
   toneFromName,
 } from '../components/primitives'
+import {
+  acceptFriendRequest,
+  declineFriendRequest,
+  sendFriendRequest,
+  useFriendships,
+  type FriendUser,
+  type IncomingRequest,
+} from '../features/friends/useFriendships'
 
 export const Route = createFileRoute('/')({ component: Lobby })
 
@@ -163,6 +171,8 @@ function LobbyForUser({
       gamesAsPlayer2: { player1: {}, player2: {}, rounds: {} },
     },
   })
+  const { friends, incoming, relatedUserIds } = useFriendships(userId)
+  const [addFriendOpen, setAddFriendOpen] = useState(false)
 
   const games = useMemo<LobbyGame[]>(() => {
     const u = data?.users?.[0]
@@ -176,6 +186,7 @@ function LobbyForUser({
 
   const active = games.filter((g) => g.status === 'active')
   const won = games.filter((g) => g.status === 'won')
+  const ended = games.filter((g) => g.status === 'ended')
 
   return (
     <>
@@ -195,9 +206,10 @@ function LobbyForUser({
         </div>
       )}
 
-      {/* Scrollable history area — active games, friends, and the merged
-          archive all live here. The new-game button stays pinned below
-          so the primary action is always reachable on small screens. */}
+      {/* Scrollable history area — active games, friend requests, friends,
+          and the merged archive all live here. The new-game button stays
+          pinned below so the primary action is always reachable on small
+          screens. */}
       <div className="scroll-y" style={{ marginBottom: 14 }}>
         <div
           style={{
@@ -241,7 +253,20 @@ function LobbyForUser({
           </div>
         )}
 
-        <FriendsRow games={games} currentUserId={userId} />
+        {incoming.length > 0 && <IncomingRequestsBlock incoming={incoming} />}
+
+        <FriendsRow
+          friends={friends}
+          onAddFriend={() => setAddFriendOpen(true)}
+        />
+
+        {addFriendOpen && (
+          <AddFriendPanel
+            currentUserId={userId}
+            relatedUserIds={relatedUserIds}
+            onClose={() => setAddFriendOpen(false)}
+          />
+        )}
 
         {won.length > 0 && (
           <div style={{ marginTop: 22 }}>
@@ -255,9 +280,32 @@ function LobbyForUser({
             </div>
           </div>
         )}
+
+        {ended.length > 0 && (
+          <div style={{ marginTop: 22 }}>
+            <div className="eyebrow" style={{ marginBottom: 8 }}>
+              ended ({ended.length})
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              {ended.map((g, i) => (
+                <EndedRow
+                  key={g.id}
+                  game={g}
+                  currentUserId={userId}
+                  index={i}
+                />
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
-      <NewGameLauncher currentUserId={userId} currentUserName={userName} />
+      <NewGameLauncher
+        currentUserId={userId}
+        currentUserName={userName}
+        friends={friends}
+        onAddFriend={() => setAddFriendOpen(true)}
+      />
     </>
   )
 }
@@ -301,30 +349,15 @@ function ActiveGameSticker({
 
   if (yourTurn) {
     return (
-      <div
-        className="your-turn-cell"
-        onMouseMove={(e) => {
-          const rect = e.currentTarget.getBoundingClientRect()
-          const x = (e.clientX - rect.left) / rect.width
-          const y = (e.clientY - rect.top) / rect.height
-          e.currentTarget.style.setProperty('--mouse-x', String(x))
-          e.currentTarget.style.setProperty('--mouse-y', String(y))
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.removeProperty('--mouse-x')
-          e.currentTarget.style.removeProperty('--mouse-y')
-        }}
+      <Link
+        to="/game/$gameId"
+        params={{ gameId: game.id }}
+        style={{ textDecoration: 'none', color: 'inherit' }}
       >
-        <span className="aurora-glow" aria-hidden />
-        <Link
-          to="/game/$gameId"
-          params={{ gameId: game.id }}
-          style={{ textDecoration: 'none', color: 'inherit' }}
+        <div
+          className="sticker sticker-pink sticker-action your-turn-card"
+          style={{ padding: 18 }}
         >
-          <div
-            className="sticker sticker-pink sticker-action your-turn-card"
-            style={{ padding: 18 }}
-          >
           <div
             style={{
               display: 'flex',
@@ -388,9 +421,8 @@ function ActiveGameSticker({
               first word!
             </div>
           )}
-          </div>
-        </Link>
-      </div>
+        </div>
+      </Link>
     )
   }
 
@@ -426,32 +458,64 @@ function ActiveGameSticker({
   )
 }
 
-// Friends are derived from the user's games — the people they've actually
-// played with, deduplicated. A new user with no games has no friends and
-// the row is hidden.
 function FriendsRow({
-  games,
-  currentUserId,
+  friends,
+  onAddFriend,
 }: {
-  games: LobbyGame[]
-  currentUserId: string
+  friends: FriendUser[]
+  onAddFriend: () => void
 }) {
-  const friends = useMemo(() => {
-    const byId = new Map<string, { id: string; displayName: string }>()
-    for (const g of games) {
-      const opp = g.player1?.id === currentUserId ? g.player2 : g.player1
-      if (opp && !byId.has(opp.id)) byId.set(opp.id, opp)
-    }
-    return [...byId.values()]
-  }, [games, currentUserId])
-
-  if (friends.length === 0) return null
   return (
-    <>
+    <div>
       <div className="eyebrow" style={{ marginBottom: 10 }}>
         friends
       </div>
       <div style={{ display: 'flex', gap: 14, overflowX: 'auto', paddingBottom: 4 }}>
+        <button
+          type="button"
+          onClick={onAddFriend}
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 6,
+            flexShrink: 0,
+            background: 'transparent',
+            border: 'none',
+            cursor: 'pointer',
+            color: 'inherit',
+            padding: 0,
+          }}
+        >
+          <span
+            aria-hidden
+            style={{
+              width: 50,
+              height: 50,
+              borderRadius: '50%',
+              border: '2px dashed var(--lilac-400)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'var(--lilac-400)',
+              fontSize: 28,
+              fontFamily: 'var(--hand)',
+              lineHeight: 1,
+            }}
+          >
+            +
+          </span>
+          <div
+            style={{
+              fontSize: 12,
+              fontWeight: 700,
+              color: 'var(--lilac-400)',
+              maxWidth: 64,
+            }}
+          >
+            add
+          </div>
+        </button>
         {friends.slice(0, 12).map((u) => (
           <div
             key={u.id}
@@ -480,16 +544,283 @@ function FriendsRow({
           </div>
         ))}
       </div>
-    </>
+    </div>
+  )
+}
+
+function IncomingRequestsBlock({
+  incoming,
+}: {
+  incoming: IncomingRequest[]
+}) {
+  return (
+    <div style={{ marginBottom: 18 }}>
+      <div
+        className="eyebrow"
+        style={{ marginBottom: 10, color: 'var(--pink-300)' }}
+      >
+        wants to merge with you · {incoming.length}
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {incoming.map((req) => (
+          <IncomingRequestRow key={req.friendshipId} request={req} />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function IncomingRequestRow({ request }: { request: IncomingRequest }) {
+  const [busy, setBusy] = useState(false)
+  const accept = async () => {
+    setBusy(true)
+    try {
+      await acceptFriendRequest(request.friendshipId)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const decline = async () => {
+    setBusy(true)
+    try {
+      await declineFriendRequest(request.friendshipId)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const name = request.fromUser.displayName
+  return (
+    <div
+      className="surf"
+      style={{
+        padding: '12px 14px',
+        display: 'flex',
+        alignItems: 'center',
+        gap: 12,
+      }}
+    >
+      <Avatar name={name} tone={toneFromName(name)} size={40} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontWeight: 800, fontSize: 14 }}>{name}</div>
+        <div
+          style={{
+            fontSize: 12,
+            fontWeight: 600,
+            color: 'var(--text-dim)',
+          }}
+        >
+          wants to be friends
+        </div>
+      </div>
+      <button
+        type="button"
+        onClick={decline}
+        disabled={busy}
+        className="chip"
+        style={{ cursor: 'pointer', padding: '6px 10px' }}
+        aria-label="decline"
+      >
+        ✕
+      </button>
+      <button
+        type="button"
+        onClick={accept}
+        disabled={busy}
+        className="btn btn-primary"
+        style={{ padding: '8px 14px', fontSize: 13 }}
+      >
+        accept
+      </button>
+    </div>
+  )
+}
+
+function AddFriendPanel({
+  currentUserId,
+  relatedUserIds,
+  onClose,
+}: {
+  currentUserId: string
+  relatedUserIds: Set<string>
+  onClose: () => void
+}) {
+  // Pull each user's linked auth identity so we can show + search by email.
+  // Dev-mode users have no `$user` link (and therefore no email) — those
+  // rows just fall back to displayName-only.
+  const { data } = db.useQuery({ users: { $user: {} } })
+  const [query, setQuery] = useState('')
+  const [busyId, setBusyId] = useState<string | null>(null)
+
+  const candidates = useMemo(() => {
+    const all = (data?.users ?? []) as Array<{
+      id: string
+      displayName: string
+      $user?: { email?: string } | null
+    }>
+    const q = query.trim().toLowerCase()
+    return all
+      .filter((u) => u.id !== currentUserId && !relatedUserIds.has(u.id))
+      .filter((u) => {
+        if (!q) return true
+        const name = u.displayName.toLowerCase()
+        const email = u.$user?.email?.toLowerCase() ?? ''
+        return name.includes(q) || email.includes(q)
+      })
+      .sort((a, b) => a.displayName.localeCompare(b.displayName))
+  }, [data, query, currentUserId, relatedUserIds])
+
+  const send = async (recipientId: string) => {
+    setBusyId(recipientId)
+    try {
+      await sendFriendRequest(currentUserId, recipientId)
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  return (
+    <div
+      className="surf"
+      style={{
+        padding: 16,
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 12,
+        marginTop: 14,
+        marginBottom: 18,
+      }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'baseline',
+          justifyContent: 'space-between',
+        }}
+      >
+        <div className="display" style={{ fontSize: 22 }}>
+          add a{' '}
+          <span
+            className="display-italic"
+            style={{ color: 'var(--pink-400)', fontSize: 28 }}
+          >
+            friend
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={onClose}
+          className="chip"
+          style={{ cursor: 'pointer' }}
+        >
+          done
+        </button>
+      </div>
+      <input
+        type="text"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="search by name or email…"
+        autoFocus
+        style={{
+          padding: '10px 14px',
+          borderRadius: 14,
+          border: '1.5px solid var(--line)',
+          background: 'rgba(255,255,255,0.04)',
+          color: 'var(--paper)',
+          fontWeight: 700,
+          fontSize: 14,
+          fontFamily: 'inherit',
+        }}
+      />
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 4,
+          maxHeight: 240,
+          overflowY: 'auto',
+        }}
+      >
+        {candidates.length === 0 ? (
+          <div
+            style={{
+              fontSize: 13,
+              color: 'var(--text-dim)',
+              padding: '8px 0',
+            }}
+          >
+            {query
+              ? 'no matches.'
+              : 'nobody new to add — pending and existing friends are hidden.'}
+          </div>
+        ) : (
+          candidates.map((u) => {
+            const sending = busyId === u.id
+            const email = u.$user?.email
+            const subtitle = sending
+              ? 'sending…'
+              : (email ?? 'tap to send request')
+            return (
+              <button
+                key={u.id}
+                type="button"
+                onClick={() => send(u.id)}
+                disabled={busyId !== null}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 14,
+                  padding: '10px 12px',
+                  borderRadius: 16,
+                  background: 'transparent',
+                  border: '2px solid transparent',
+                  textAlign: 'left',
+                  cursor: busyId ? 'default' : 'pointer',
+                  color: 'inherit',
+                  opacity: busyId && !sending ? 0.5 : 1,
+                }}
+              >
+                <Avatar
+                  name={u.displayName}
+                  tone={toneFromName(u.displayName)}
+                  size={42}
+                />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontWeight: 800, fontSize: 16 }}>
+                    {u.displayName}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 600,
+                      color: 'var(--text-dim)',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {subtitle}
+                  </div>
+                </div>
+              </button>
+            )
+          })
+        )}
+      </div>
+    </div>
   )
 }
 
 function NewGameLauncher({
   currentUserId,
   currentUserName,
+  friends,
+  onAddFriend,
 }: {
   currentUserId: string
   currentUserName: string
+  friends: FriendUser[]
+  onAddFriend: () => void
 }) {
   const [open, setOpen] = useState(false)
   if (!open) {
@@ -508,7 +839,12 @@ function NewGameLauncher({
     <NewGamePanel
       currentUserId={currentUserId}
       currentUserName={currentUserName}
+      friends={friends}
       onCancel={() => setOpen(false)}
+      onAddFriend={() => {
+        setOpen(false)
+        onAddFriend()
+      }}
     />
   )
 }
@@ -516,17 +852,21 @@ function NewGameLauncher({
 function NewGamePanel({
   currentUserId,
   currentUserName: _currentUserName,
+  friends,
   onCancel,
+  onAddFriend,
 }: {
   currentUserId: string
   currentUserName: string
+  friends: FriendUser[]
   onCancel: () => void
+  onAddFriend: () => void
 }) {
-  const { data } = db.useQuery({ users: {} })
-  const others = (data?.users ?? []).filter((u) => u.id !== currentUserId)
   const [opponentId, setOpponentId] = useState('')
   const [creating, setCreating] = useState(false)
   const navigate = useNavigate()
+
+  const selected = friends.find((u) => u.id === opponentId) ?? null
 
   const create = async () => {
     if (!opponentId) return
@@ -587,82 +927,109 @@ function NewGamePanel({
           cancel
         </button>
       </div>
-      {others.length === 0 ? (
-        <div
-          style={{
-            fontSize: 13,
-            color: 'var(--text-dim)',
-            padding: '8px 0',
-          }}
-        >
-          no other users yet — create one with the picker up top, or open a second window with{' '}
-          <code style={{ fontFamily: 'var(--mono)', color: 'var(--pink-300)' }}>
-            ?user=…
-          </code>
-          .
-        </div>
+
+      {friends.length === 0 ? (
+        <>
+          <div
+            style={{
+              fontSize: 13,
+              color: 'var(--text-dim)',
+              lineHeight: 1.5,
+            }}
+          >
+            you don't have any friends yet — add one to start a game.
+          </div>
+          <button
+            type="button"
+            onClick={onAddFriend}
+            className="btn btn-primary btn-large"
+            style={{ width: '100%' }}
+          >
+            + add a friend
+          </button>
+        </>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 240, overflowY: 'auto' }}>
-          {others.map((u) => {
-            const selected = u.id === opponentId
-            return (
-              <button
-                key={u.id}
-                type="button"
-                onClick={() => setOpponentId(u.id)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 14,
-                  padding: '10px 12px',
-                  borderRadius: 16,
-                  background: selected ? 'rgba(241,197,203,0.14)' : 'transparent',
-                  border: selected
-                    ? '2px solid var(--pink-400)'
-                    : '2px solid transparent',
-                  textAlign: 'left',
-                  cursor: 'pointer',
-                  color: 'inherit',
-                }}
-              >
-                <Avatar
-                  name={u.displayName}
-                  tone={toneFromName(u.displayName)}
-                  size={42}
-                />
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontWeight: 800, fontSize: 16 }}>
-                    {u.displayName}
+        <>
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 4,
+              maxHeight: 240,
+              overflowY: 'auto',
+            }}
+          >
+            {friends.map((u) => {
+              const isSelected = u.id === opponentId
+              return (
+                <button
+                  key={u.id}
+                  type="button"
+                  onClick={() => setOpponentId(u.id)}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 14,
+                    padding: '10px 12px',
+                    borderRadius: 16,
+                    background: isSelected
+                      ? 'rgba(241,197,203,0.14)'
+                      : 'transparent',
+                    border: isSelected
+                      ? '2px solid var(--pink-400)'
+                      : '2px solid transparent',
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                    color: 'inherit',
+                  }}
+                >
+                  <Avatar
+                    name={u.displayName}
+                    tone={toneFromName(u.displayName)}
+                    size={42}
+                  />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontWeight: 800, fontSize: 16 }}>
+                      {u.displayName}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 600,
+                        color: 'var(--text-dim)',
+                      }}
+                    >
+                      tap to select
+                    </div>
                   </div>
-                  <div
-                    style={{
-                      fontSize: 12,
-                      fontWeight: 600,
-                      color: 'var(--text-dim)',
-                    }}
-                  >
-                    tap to select
-                  </div>
-                </div>
-                {selected && <span style={{ fontSize: 22 }}>✓</span>}
-              </button>
-            )
-          })}
-        </div>
+                  {isSelected && <span style={{ fontSize: 22 }}>✓</span>}
+                </button>
+              )
+            })}
+          </div>
+          <button
+            type="button"
+            onClick={onAddFriend}
+            className="chip"
+            style={{ cursor: 'pointer', alignSelf: 'flex-start' }}
+          >
+            + add a friend
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary btn-large"
+            disabled={!opponentId || creating}
+            onClick={create}
+            style={{ width: '100%' }}
+          >
+            {creating
+              ? 'starting…'
+              : selected
+                ? `start with ${selected.displayName}`
+                : 'pick someone'}
+          </button>
+        </>
       )}
-      <button
-        type="button"
-        className="btn btn-primary btn-large"
-        disabled={!opponentId || creating}
-        onClick={create}
-        style={{ width: '100%' }}
-      >
-        {creating
-          ? 'starting…'
-          : opponentId
-            ? `start with ${others.find((u) => u.id === opponentId)?.displayName ?? ''}`
-            : 'pick someone'}
-      </button>
     </div>
   )
 }
@@ -729,6 +1096,68 @@ function WonRow({
         ) : (
           <span style={{ fontSize: 14, color: 'var(--text-faint)' }}>—</span>
         )}
+      </div>
+    </Link>
+  )
+}
+
+function EndedRow({
+  game,
+  currentUserId,
+  index,
+}: {
+  game: LobbyGame
+  currentUserId: string
+  index: number
+}) {
+  const isP1 = game.player1?.id === currentUserId
+  const opponent = isP1 ? game.player2 : game.player1
+  const name = opponent?.displayName ?? 'unknown'
+  const tone = toneFromName(name)
+  const rounds = game.rounds?.length ?? 0
+  return (
+    <Link
+      to="/game/$gameId"
+      params={{ gameId: game.id }}
+      style={{ textDecoration: 'none', color: 'inherit' }}
+    >
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 14,
+          padding: '12px 0',
+          borderTop: index === 0 ? 'none' : '1px solid var(--line)',
+          opacity: 0.7,
+        }}
+      >
+        <Avatar name={name} tone={tone} size={40} />
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
+            <span style={{ fontWeight: 800, fontSize: 15 }}>{name}</span>
+            <span
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                color: 'var(--text-faint)',
+                fontFamily: 'var(--mono)',
+              }}
+            >
+              {game.updatedAt ? relativeDate(game.updatedAt) : ''}
+            </span>
+          </div>
+          <div
+            style={{
+              fontSize: 12,
+              fontWeight: 600,
+              color: 'var(--text-dim)',
+              marginTop: 2,
+            }}
+          >
+            {rounds} {rounds === 1 ? 'round' : 'rounds'} · ended
+          </div>
+        </div>
+        <span style={{ fontSize: 14, color: 'var(--text-faint)' }}>—</span>
       </div>
     </Link>
   )
