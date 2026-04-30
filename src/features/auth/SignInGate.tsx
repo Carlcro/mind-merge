@@ -209,7 +209,7 @@ function SplashScreen({ onContinue }: { onContinue: () => void }) {
             className="btn btn-primary btn-large splash-cta"
             onClick={onContinue}
           >
-            let's play →
+            let's play
           </button>
         </div>
       </div>
@@ -343,7 +343,7 @@ function EmailScreen({
           onClick={send}
           disabled={sending || !email.trim()}
         >
-          {sending ? 'sending…' : 'send code →'}
+          {sending ? 'sending…' : 'send code'}
         </button>
       </div>
     </>
@@ -480,7 +480,7 @@ function CodeScreen({
           onClick={verify}
           disabled={verifying || code.length < 4}
         >
-          {verifying ? 'verifying…' : 'sign in →'}
+          {verifying ? 'verifying…' : 'sign in'}
         </button>
         <button
           type="button"

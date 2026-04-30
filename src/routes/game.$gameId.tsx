@@ -1013,7 +1013,7 @@ function SubmissionField({
           disabled={!draft.trim() || submitting}
           style={{ marginTop: 24, alignSelf: 'stretch' }}
         >
-          {submitting ? 'submitting…' : 'submit →'}
+          {submitting ? 'submitting…' : 'submit'}
         </button>
       </>
     )

@@ -657,8 +657,8 @@ function NewGamePanel({
         {creating
           ? 'starting…'
           : opponentId
-            ? `start with ${others.find((u) => u.id === opponentId)?.displayName ?? ''} →`
-            : 'pick someone →'}
+            ? `start with ${others.find((u) => u.id === opponentId)?.displayName ?? ''}`
+            : 'pick someone'}
       </button>
     </div>
   )
