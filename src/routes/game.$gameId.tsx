@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { id } from '@instantdb/react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { db } from '../lib/instant'
 import { UserPickerChip, useCurrentUserId } from '../features/auth/currentUser'
+import { WinCelebration } from '../features/win/celebration'
 import {
   Avatar,
   BackgroundAura,
@@ -444,7 +445,6 @@ function ActiveRoundScreen({
             {opponent.displayName.toLowerCase()} × you
           </span>
         </div>
-        <span className="chip">round {round.roundNumber}</span>
       </div>
 
       <div
@@ -459,7 +459,6 @@ function ActiveRoundScreen({
         <span className="display" style={{ fontSize: 32 }}>
           {String(round.roundNumber).padStart(2, '0')}
         </span>
-        <RoundProgress current={round.roundNumber} />
       </div>
 
       <div
@@ -467,12 +466,14 @@ function ActiveRoundScreen({
           flex: 1,
           display: 'flex',
           flexDirection: 'column',
-          gap: 10,
+          gap: 14,
           minHeight: 0,
-          overflow: 'hidden',
+          justifyContent: olderHistory.length > 0 ? 'flex-start' : 'center',
         }}
       >
-        <HistoryStack history={olderHistory} isPlayer1={isPlayer1} />
+        {olderHistory.length > 0 && (
+          <PathHistory rows={olderHistory} isPlayer1={isPlayer1} />
+        )}
 
         <div
           className="sticker"
@@ -543,86 +544,96 @@ function ActiveRoundScreen({
   )
 }
 
-function RoundProgress({ current }: { current: number }) {
-  // Show up to 5 dashes ending at current, lit pink.
-  const total = Math.min(5, current)
-  return (
-    <div style={{ flex: 1, display: 'flex', gap: 4, marginLeft: 8 }}>
-      {Array.from({ length: total }).map((_, i) => {
-        const isCurrent = i === total - 1
-        return (
-          <div
-            key={i}
-            style={{
-              flex: 1,
-              height: 5,
-              borderRadius: 3,
-              background: isCurrent ? 'var(--pink-400)' : 'var(--lilac-400)',
-              opacity: isCurrent ? 1 : 0.4,
-            }}
-          />
-        )
-      })}
-    </div>
-  )
-}
-
-function HistoryStack({
-  history,
+function PathHistory({
+  rows,
   isPlayer1,
 }: {
-  history: Round[]
+  rows: Round[]
   isPlayer1: boolean
 }) {
-  if (history.length === 0) return null
-  // Show last 4 visible rounds, dimmed by recency.
-  const visible = history.slice(-4)
+  const listRef = useRef<HTMLDivElement>(null)
+  // Keep the newest row in view when more rounds are added.
+  useEffect(() => {
+    if (listRef.current) {
+      listRef.current.scrollTop = listRef.current.scrollHeight
+    }
+  }, [rows.length])
+  if (rows.length === 0) return null
+
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-      {visible.map((r, i) => {
-        const opacity = 0.4 + i * 0.08
-        const meWord = isPlayer1 ? r.player1Word : r.player2Word
-        const themWord = isPlayer1 ? r.player2Word : r.player1Word
-        return (
-          <div
-            key={r.id}
-            style={{ display: 'flex', alignItems: 'center', gap: 8, opacity }}
-          >
-            <Word size={20} color="var(--lilac-300)">
-              {themWord ?? '?'}
-            </Word>
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        flex: 1,
+        minHeight: 0,
+      }}
+    >
+      <div className="eyebrow" style={{ marginBottom: 8 }}>
+        the path
+      </div>
+      <div
+        ref={listRef}
+        style={{
+          flex: 1,
+          minHeight: 0,
+          overflowY: 'auto',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 6,
+          paddingRight: 4,
+        }}
+      >
+        {rows.map((r, i) => {
+          const recency = rows.length === 1 ? 1 : i / (rows.length - 1)
+          const opacity = 0.6 + recency * 0.4
+          const meWord = isPlayer1 ? r.player1Word : r.player2Word
+          const themWord = isPlayer1 ? r.player2Word : r.player1Word
+          return (
             <div
+              key={r.id}
               style={{
-                flex: 1,
-                height: 1.5,
-                background: 'var(--line)',
-                borderRadius: 1,
-              }}
-            />
-            <span
-              style={{
-                fontSize: 10,
-                fontWeight: 800,
-                color: 'var(--text-faint)',
-                fontFamily: 'var(--mono)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                padding: '4px 0',
+                opacity,
               }}
             >
-              {String(r.roundNumber).padStart(2, '0')}
-            </span>
-            <div
-              style={{
-                flex: 1,
-                height: 1.5,
-                background: 'var(--line)',
-                borderRadius: 1,
-              }}
-            />
-            <Word size={20} color="var(--pink-300)">
-              {meWord ?? '?'}
-            </Word>
-          </div>
-        )
-      })}
+              <Word size={22} color="var(--lilac-300)">
+                {themWord ?? '?'}
+              </Word>
+              <div
+                style={{
+                  flex: 1,
+                  height: 0,
+                  borderTop: '1.5px dashed rgba(255,255,255,0.16)',
+                }}
+              />
+              <span
+                style={{
+                  fontSize: 11,
+                  fontWeight: 800,
+                  color: 'var(--text-faint)',
+                  fontFamily: 'var(--mono)',
+                }}
+              >
+                {String(r.roundNumber).padStart(2, '0')}
+              </span>
+              <div
+                style={{
+                  flex: 1,
+                  height: 0,
+                  borderTop: '1.5px dashed rgba(255,255,255,0.16)',
+                }}
+              />
+              <Word size={22} color="var(--pink-300)">
+                {meWord ?? '?'}
+              </Word>
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
 }
@@ -822,13 +833,13 @@ function SubmissionField({
         disabled={!draft.trim() || submitting}
         style={{ width: '100%', marginTop: 14 }}
       >
-        {submitting ? 'guessing…' : 'guess →'}
+        {submitting ? 'guessing…' : 'guess'}
       </button>
     </>
   )
 }
 
-// ─── Win view (WinA layout) ────────────────────────────────────────────
+// ─── Win view: choreographed merge celebration ─────────────────────────
 function WonView({
   game,
   history,
@@ -841,68 +852,8 @@ function WonView({
   return (
     <>
       <BackgroundAura variant="win" />
-      <div
-        style={{
-          flex: 1,
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'center',
-          alignItems: 'center',
-          gap: 24,
-          textAlign: 'center',
-          padding: '24px 0',
-        }}
-      >
-        <div className="bounce">
-          <Halves size={140} state="merged" />
-        </div>
-        <div>
-          <div
-            className="eyebrow"
-            style={{ color: 'var(--pink-300)', marginBottom: 10 }}
-          >
-            you merged!
-          </div>
-          <h1
-            className="display-italic"
-            style={{
-              fontSize: 80,
-              margin: 0,
-              lineHeight: 0.95,
-              color: 'var(--pink-400)',
-            }}
-          >
-            {(game.winningWord ?? '').toLowerCase() || '?'}!
-          </h1>
-        </div>
-        <div
-          style={{
-            display: 'flex',
-            gap: 18,
-            fontFamily: 'var(--mono)',
-            fontSize: 13,
-            fontWeight: 700,
-            color: 'var(--text-dim)',
-          }}
-        >
-          <span>
-            {history.length} {history.length === 1 ? 'round' : 'rounds'}
-          </span>
-          <span>·</span>
-          <span>
-            {game.player1.displayName.toLowerCase()} &{' '}
-            {game.player2.displayName.toLowerCase()}
-          </span>
-        </div>
-      </div>
+      <WinCelebration game={game} history={history} />
       <PathView history={history} />
-      <Link
-        to="/"
-        className="btn btn-primary btn-large"
-        style={{ marginTop: 14, textDecoration: 'none' }}
-      >
-        back to lobby
-      </Link>
     </>
   )
 }

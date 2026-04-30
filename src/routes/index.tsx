@@ -15,16 +15,6 @@ import {
 
 export const Route = createFileRoute('/')({ component: Lobby })
 
-const WEEKDAY = [
-  'sunday',
-  'monday',
-  'tuesday',
-  'wednesday',
-  'thursday',
-  'friday',
-  'saturday',
-]
-
 function Lobby() {
   const { user } = useCurrentUser()
 
@@ -43,7 +33,6 @@ function Lobby() {
 }
 
 function Header({ user }: { user: { displayName: string } | null }) {
-  const today = WEEKDAY[new Date().getDay()] ?? 'today'
   return (
     <div
       style={{
@@ -55,7 +44,6 @@ function Header({ user }: { user: { displayName: string } | null }) {
       }}
     >
       <div>
-        <div className="eyebrow">{today}</div>
         <div className="display" style={{ fontSize: 32, marginTop: 2 }}>
           hi{' '}
           {user ? (
@@ -363,7 +351,6 @@ function ActiveGameSticker({
                 </div>
               </div>
             </div>
-            <span className="point-hand" style={{ fontSize: 24 }}>👉</span>
           </div>
           {anchors ? (
             <div

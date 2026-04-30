@@ -363,16 +363,6 @@ body {
   transition-duration: 90ms;
 }
 
-/* The 👉 hand on your-turn — slides + rotates when the card is hovered. */
-.point-hand {
-  display: inline-block;
-  transition: transform 240ms cubic-bezier(0.32, 0.72, 0, 1);
-  transform-origin: 30% 70%;
-}
-.your-turn-card:hover .point-hand {
-  transform: translateX(6px) rotate(-14deg);
-}
-
 /* Sticker avatars react too — small scale + tilt. */
 .your-turn-card .av,
 .their-turn-card .av {
@@ -452,6 +442,192 @@ input:focus, select:focus, textarea:focus, button:focus { outline: none; }
   .stage-content {
     padding: 32px 28px 40px;
   }
+}
+
+/* ─── Win celebration ──────────────────────────────────────────
+   The merge moment. Layered choreography: brain halves slam together,
+   radial burst fires, confetti erupts, winning word writes itself in.
+   Camera shake on impact, slow aurora bloom in the steady state. */
+
+.win-stage {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* Hero column: vertically-rhythmic stack — collision row, headline group,
+   meta. Generous gaps between groups, tight grouping within. */
+.win-hero {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 36px;
+  padding: 12px 0 16px;
+  z-index: 2;
+}
+
+/* Horizontal collision: left-word | brain | right-word.
+   Words are flex children — they flank the brain, never overlap. */
+.win-collision-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  width: 100%;
+  min-height: 160px;
+}
+
+.win-orbit {
+  position: relative;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Burst extends well past the brain — must not clip */
+  overflow: visible;
+  will-change: transform;
+  z-index: 1;
+}
+
+.win-burst {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  pointer-events: none;
+  filter: drop-shadow(0 0 14px rgba(241, 197, 203, 0.55));
+  will-change: transform, opacity;
+  z-index: 0;
+}
+
+.win-aurora {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 560px;
+  height: 480px;
+  margin-left: -280px;
+  margin-top: -60px;
+  border-radius: 50%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 38% 42%, var(--pink-500) 0%, transparent 55%),
+    radial-gradient(circle at 65% 58%, var(--lilac-400) 0%, transparent 60%),
+    radial-gradient(circle at 50% 50%, var(--pink-300) 0%, transparent 50%);
+  filter: blur(60px) saturate(1.1);
+  animation: win-aurora-breathe 5.6s ease-in-out infinite;
+  will-change: transform, opacity;
+  z-index: 0;
+}
+@keyframes win-aurora-breathe {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.08); }
+}
+
+/* Side word: tight column (label + word), fixed-width so reveal slide-in
+   reads cleanly. Sits beside the brain in the collision row. */
+.win-side-word {
+  flex: 0 0 auto;
+  width: 88px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.win-side-word-left  { transform-origin: right center; text-align: right; }
+.win-side-word-right { transform-origin: left  center; text-align: left; }
+.win-side-word .eyebrow { font-size: 10px; }
+
+/* Headline group: eyebrow + winning word, tightly grouped (this is one
+   semantic unit — "you merged: word!"). */
+.win-headline {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  z-index: 2;
+}
+
+.win-eyebrow {
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: lowercase;
+  color: var(--pink-300);
+  text-align: center;
+  transition: opacity 220ms ease;
+}
+
+.win-word-wrap {
+  position: relative;
+  text-align: center;
+}
+
+.win-word {
+  font-family: var(--hand);
+  font-weight: 400;
+  font-size: 76px;
+  line-height: 0.95;
+  color: var(--pink-400);
+  text-shadow:
+    0 0 24px rgba(241, 197, 203, 0.45),
+    0 0 56px rgba(234, 157, 167, 0.25);
+  letter-spacing: 0.01em;
+}
+.win-word > span { display: inline-block; }
+
+.win-meta {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-dim);
+  z-index: 2;
+}
+
+/* Narrow viewports: trim collision-row spacing so the brain doesn't
+   crowd the side words. */
+@media (max-width: 380px) {
+  .win-collision-row { gap: 10px; }
+  .win-side-word { width: 72px; }
+  .win-word { font-size: 64px; }
+}
+
+.win-confetti {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+}
+
+@keyframes win-shake {
+  0%   { transform: translate3d(0, 0, 0) rotate(0deg); }
+  10%  { transform: translate3d(-4px, 2px, 0) rotate(-0.5deg); }
+  22%  { transform: translate3d(5px, -3px, 0) rotate(0.6deg); }
+  35%  { transform: translate3d(-3px, 4px, 0) rotate(-0.35deg); }
+  48%  { transform: translate3d(3px, -2px, 0) rotate(0.3deg); }
+  62%  { transform: translate3d(-2px, 1px, 0) rotate(-0.18deg); }
+  78%  { transform: translate3d(1px, -1px, 0) rotate(0.1deg); }
+  100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+}
+.win-shake {
+  animation: win-shake 360ms cubic-bezier(0.3, 0.6, 0.4, 1);
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .win-aurora { animation: none; }
+  .win-shake { animation: none; }
 }
 
 /* ─── Wordmark: visible on desktop only, sits next to the stage ─ */

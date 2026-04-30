@@ -10,10 +10,29 @@ type HalvesProps = {
   label?: string
 }
 
+// Cartoon brain hemispheres, drawn to match public/cartoon-brain.png.
+// Each path traces the outer perimeter clockwise from top-of-seam to
+// bottom-of-seam. The seam (x=50) is the meeting line between halves; the
+// silhouette is intentionally chubby and rolling — small subtle bumps along
+// the top, one big main side bulge, and a softer, slightly-narrower bottom.
 const LEFT_PATH =
-  'M50 4 C46 -2 38 0 34 6 C28 -2 18 2 16 12 C6 12 0 22 6 32 C-4 36 -4 50 6 54 C-2 62 4 76 14 76 C8 86 18 98 30 94 C32 104 44 106 50 100 Z'
+  'M50 4 ' +
+  'C49 0 42 0 38 4 ' +       // 1. subtle top bump near seam
+  'C32 -1 24 -1 20 6 ' +     // 2. subtle top bump (further out)
+  'C12 0 0 14 4 26 ' +       // 3. smooth transition to top-left corner
+  'C-10 32 -10 56 2 62 ' +   // 4. main left-side bulge (widest)
+  'C-4 74 6 90 16 92 ' +     // 5. lower-side + bottom-corner lobe
+  'C22 102 42 104 50 100 ' + // 6. bottom (corner + near-seam combined)
+  'Z'
 const RIGHT_PATH =
-  'M50 4 C54 -2 62 0 66 6 C72 -2 82 2 84 12 C94 12 100 22 94 32 C104 36 104 50 94 54 C102 62 96 76 86 76 C92 86 82 98 70 94 C68 104 56 106 50 100 Z'
+  'M50 4 ' +
+  'C51 0 58 0 62 4 ' +
+  'C68 -1 76 -1 80 6 ' +
+  'C88 0 100 14 96 26 ' +
+  'C110 32 110 56 98 62 ' +
+  'C104 74 94 90 84 92 ' +
+  'C78 102 58 104 50 100 ' +
+  'Z'
 
 export function Halves({ size = 120, state, progress, label }: HalvesProps) {
   const brainW = size * 0.92
@@ -27,36 +46,42 @@ export function Halves({ size = 120, state, progress, label }: HalvesProps) {
   const containerW = brainW + maxTx * 2
   const grooveOpacity = Math.max(0, (t - 0.85) / 0.15) * 0.5
 
+  // Internal folds: small "(" curls tucked safely inside the half so the
+  // ink never crosses the outline. Outer four open toward the seam; the
+  // two near-seam pair opens outward. All leftmost extents stay >= 4 to
+  // avoid clipping into the side-bulge or the y≈70 neck pinch.
   const leftFolds = (
     <g
       stroke="var(--navy-900)"
-      strokeWidth="1.8"
+      strokeWidth="2.2"
       strokeLinecap="round"
+      strokeLinejoin="round"
       fill="none"
-      opacity="0.6"
+      opacity="0.78"
     >
-      <path d="M18 18 C24 14 32 18 30 26" />
-      <path d="M10 32 C18 28 26 34 22 42" />
-      <path d="M14 50 C22 46 30 52 26 60" />
-      <path d="M22 70 C30 66 38 72 34 80" />
-      <path d="M36 26 C42 22 46 28 42 34" />
-      <path d="M38 46 C44 42 48 48 44 54" />
+      <path d="M22 14 C14 16 14 24 22 26" />
+      <path d="M14 32 C4 35 4 44 14 46" />
+      <path d="M14 50 C4 53 4 60 14 62" />
+      <path d="M18 70 C10 72 10 80 18 82" />
+      <path d="M38 24 C44 26 44 32 38 34" />
+      <path d="M40 50 C46 52 46 58 40 60" />
     </g>
   )
   const rightFolds = (
     <g
       stroke="var(--navy-900)"
-      strokeWidth="1.8"
+      strokeWidth="2.2"
       strokeLinecap="round"
+      strokeLinejoin="round"
       fill="none"
-      opacity="0.6"
+      opacity="0.78"
     >
-      <path d="M82 18 C76 14 68 18 70 26" />
-      <path d="M90 32 C82 28 74 34 78 42" />
-      <path d="M86 50 C78 46 70 52 74 60" />
-      <path d="M78 70 C70 66 62 72 66 80" />
-      <path d="M64 26 C58 22 54 28 58 34" />
-      <path d="M62 46 C56 42 52 48 56 54" />
+      <path d="M78 14 C86 16 86 24 78 26" />
+      <path d="M86 32 C96 35 96 44 86 46" />
+      <path d="M86 50 C96 53 96 60 86 62" />
+      <path d="M82 70 C90 72 90 80 82 82" />
+      <path d="M62 24 C56 26 56 32 62 34" />
+      <path d="M60 50 C54 52 54 58 60 60" />
     </g>
   )
 
@@ -89,10 +114,11 @@ export function Halves({ size = 120, state, progress, label }: HalvesProps) {
         >
           <path
             d={LEFT_PATH}
-            fill="var(--pink-400)"
+            fill="var(--lilac-400)"
             stroke="var(--navy-900)"
-            strokeWidth="3"
+            strokeWidth="3.2"
             strokeLinejoin="round"
+            strokeLinecap="round"
           />
           {leftFolds}
         </svg>
@@ -117,15 +143,16 @@ export function Halves({ size = 120, state, progress, label }: HalvesProps) {
         >
           <path
             d={RIGHT_PATH}
-            fill="var(--lilac-400)"
+            fill="var(--pink-400)"
             stroke="var(--navy-900)"
-            strokeWidth="3"
+            strokeWidth="3.2"
             strokeLinejoin="round"
+            strokeLinecap="round"
           />
           {rightFolds}
           {grooveOpacity > 0 && (
             <path
-              d="M50 6 C49 22 51 40 50 58 C49 76 51 90 50 100"
+              d="M50 5 C49 22 51 42 50 60 C49 78 51 90 50 100"
               stroke="var(--navy-900)"
               strokeWidth="2"
               strokeLinecap="round"
