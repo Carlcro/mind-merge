@@ -237,7 +237,7 @@ function LobbyForUser({
         </div>
       )}
 
-      <FriendsRow currentUserId={userId} />
+      <FriendsRow games={games} currentUserId={userId} />
 
       <div style={{ flex: 1, minHeight: 18 }} />
 
@@ -423,17 +423,33 @@ function ActiveGameSticker({
   )
 }
 
-function FriendsRow({ currentUserId }: { currentUserId: string }) {
-  const { data } = db.useQuery({ users: {} })
-  const others = (data?.users ?? []).filter((u) => u.id !== currentUserId)
-  if (others.length === 0) return null
+// Friends are derived from the user's games — the people they've actually
+// played with, deduplicated. A new user with no games has no friends and
+// the row is hidden.
+function FriendsRow({
+  games,
+  currentUserId,
+}: {
+  games: LobbyGame[]
+  currentUserId: string
+}) {
+  const friends = useMemo(() => {
+    const byId = new Map<string, { id: string; displayName: string }>()
+    for (const g of games) {
+      const opp = g.player1?.id === currentUserId ? g.player2 : g.player1
+      if (opp && !byId.has(opp.id)) byId.set(opp.id, opp)
+    }
+    return [...byId.values()]
+  }, [games, currentUserId])
+
+  if (friends.length === 0) return null
   return (
     <>
       <div className="eyebrow" style={{ marginBottom: 10 }}>
         friends
       </div>
       <div style={{ display: 'flex', gap: 14, overflowX: 'auto', paddingBottom: 4 }}>
-        {others.slice(0, 12).map((u) => (
+        {friends.slice(0, 12).map((u) => (
           <div
             key={u.id}
             style={{

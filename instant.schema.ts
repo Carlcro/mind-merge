@@ -2,6 +2,13 @@ import { i } from '@instantdb/react'
 
 const _schema = i.schema({
   entities: {
+    // Built-in auth identity. Declared so we can query it and link a profile.
+    // Default columns (email, etc.) are managed by Instant — clients can't
+    // write to them.
+    $users: i.entity({
+      email: i.any().unique().indexed(),
+    }),
+
     users: i.entity({
       displayName: i.string(),
       createdAt: i.number().indexed(),
@@ -45,6 +52,13 @@ const _schema = i.schema({
   },
 
   links: {
+    // One-to-one link from the built-in auth identity ($users) to our custom
+    // profile (users). Created on first sign-in. In dev mode, the profile is
+    // unlinked — only prod uses real auth.
+    userProfile: {
+      forward: { on: '$users', has: 'one', label: 'profile' },
+      reverse: { on: 'users', has: 'one', label: '$user' },
+    },
     gamePlayer1: {
       forward: { on: 'games', has: 'one', label: 'player1' },
       reverse: { on: 'users', has: 'many', label: 'gamesAsPlayer1' },

@@ -3,6 +3,7 @@ import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
 
 import { PageBackdrop } from '../components/primitives'
+import { SignInGate } from '../features/auth/SignInGate'
 import appCss from '../styles.css?url'
 
 export const Route = createRootRoute({
@@ -59,7 +60,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
           <span className="mark">✦ mind merge ✦</span>
           <span className="tagline">two minds. one word!</span>
         </div>
-        {children}
+        <SignInGate>{children}</SignInGate>
         <TanStackDevtools
           config={{
             position: 'bottom-right',

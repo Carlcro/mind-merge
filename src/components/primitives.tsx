@@ -34,6 +34,85 @@ const RIGHT_PATH =
   'C78 102 58 104 50 100 ' +
   'Z'
 
+// Single brain half — used directly by the splash intro for independent
+// animation of each side, and composed twice by <Halves /> for the
+// merge-progress display.
+export function BrainHalf({
+  side,
+  width,
+  height,
+  groove = 0,
+  className,
+  style,
+}: {
+  side: 'left' | 'right'
+  width: number
+  height: number
+  groove?: number
+  className?: string
+  style?: CSSProperties
+}) {
+  const path = side === 'left' ? LEFT_PATH : RIGHT_PATH
+  const fill = side === 'left' ? 'var(--lilac-400)' : 'var(--pink-400)'
+  return (
+    <svg
+      width={width}
+      height={height}
+      viewBox="0 0 100 108"
+      className={className}
+      style={{ display: 'block', overflow: 'visible', ...style }}
+      aria-hidden
+    >
+      <path
+        d={path}
+        fill={fill}
+        stroke="var(--navy-900)"
+        strokeWidth="3.2"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+      />
+      <g
+        stroke="var(--navy-900)"
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+        opacity="0.78"
+      >
+        {side === 'left' ? (
+          <>
+            <path d="M22 14 C14 16 14 24 22 26" />
+            <path d="M14 32 C4 35 4 44 14 46" />
+            <path d="M14 50 C4 53 4 60 14 62" />
+            <path d="M18 70 C10 72 10 80 18 82" />
+            <path d="M38 24 C44 26 44 32 38 34" />
+            <path d="M40 50 C46 52 46 58 40 60" />
+          </>
+        ) : (
+          <>
+            <path d="M78 14 C86 16 86 24 78 26" />
+            <path d="M86 32 C96 35 96 44 86 46" />
+            <path d="M86 50 C96 53 96 60 86 62" />
+            <path d="M82 70 C90 72 90 80 82 82" />
+            <path d="M62 24 C56 26 56 32 62 34" />
+            <path d="M60 50 C54 52 54 58 60 60" />
+          </>
+        )}
+      </g>
+      {side === 'right' && groove > 0 && (
+        <path
+          d="M50 5 C49 22 51 42 50 60 C49 78 51 90 50 100"
+          stroke="var(--navy-900)"
+          strokeWidth="2"
+          strokeLinecap="round"
+          fill="none"
+          opacity={groove}
+        />
+      )}
+    </svg>
+  )
+}
+
 export function Halves({ size = 120, state, progress, label }: HalvesProps) {
   const brainW = size * 0.92
   const brainH = size * 0.95
@@ -46,44 +125,15 @@ export function Halves({ size = 120, state, progress, label }: HalvesProps) {
   const containerW = brainW + maxTx * 2
   const grooveOpacity = Math.max(0, (t - 0.85) / 0.15) * 0.5
 
-  // Internal folds: small "(" curls tucked safely inside the half so the
-  // ink never crosses the outline. Outer four open toward the seam; the
-  // two near-seam pair opens outward. All leftmost extents stay >= 4 to
-  // avoid clipping into the side-bulge or the y≈70 neck pinch.
-  const leftFolds = (
-    <g
-      stroke="var(--navy-900)"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      fill="none"
-      opacity="0.78"
-    >
-      <path d="M22 14 C14 16 14 24 22 26" />
-      <path d="M14 32 C4 35 4 44 14 46" />
-      <path d="M14 50 C4 53 4 60 14 62" />
-      <path d="M18 70 C10 72 10 80 18 82" />
-      <path d="M38 24 C44 26 44 32 38 34" />
-      <path d="M40 50 C46 52 46 58 40 60" />
-    </g>
-  )
-  const rightFolds = (
-    <g
-      stroke="var(--navy-900)"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      fill="none"
-      opacity="0.78"
-    >
-      <path d="M78 14 C86 16 86 24 78 26" />
-      <path d="M86 32 C96 35 96 44 86 46" />
-      <path d="M86 50 C96 53 96 60 86 62" />
-      <path d="M82 70 C90 72 90 80 82 82" />
-      <path d="M62 24 C56 26 56 32 62 34" />
-      <path d="M60 50 C54 52 54 58 60 60" />
-    </g>
-  )
+  const slot: CSSProperties = {
+    position: 'absolute',
+    left: '50%',
+    top: 0,
+    width: brainW,
+    height: brainH,
+    marginLeft: -brainW / 2,
+    willChange: 'transform',
+  }
 
   return (
     <div
@@ -94,73 +144,11 @@ export function Halves({ size = 120, state, progress, label }: HalvesProps) {
         display: 'inline-block',
       }}
     >
-      <div
-        style={{
-          position: 'absolute',
-          left: '50%',
-          top: 0,
-          width: brainW,
-          height: brainH,
-          marginLeft: -brainW / 2,
-          transform: `translate3d(${-tx}px, 0, 0)`,
-          willChange: 'transform',
-        }}
-      >
-        <svg
-          width={brainW}
-          height={brainH}
-          viewBox="0 0 100 108"
-          style={{ display: 'block', overflow: 'visible' }}
-        >
-          <path
-            d={LEFT_PATH}
-            fill="var(--lilac-400)"
-            stroke="var(--navy-900)"
-            strokeWidth="3.2"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-          />
-          {leftFolds}
-        </svg>
+      <div style={{ ...slot, transform: `translate3d(${-tx}px, 0, 0)` }}>
+        <BrainHalf side="left" width={brainW} height={brainH} />
       </div>
-      <div
-        style={{
-          position: 'absolute',
-          left: '50%',
-          top: 0,
-          width: brainW,
-          height: brainH,
-          marginLeft: -brainW / 2,
-          transform: `translate3d(${tx}px, 0, 0)`,
-          willChange: 'transform',
-        }}
-      >
-        <svg
-          width={brainW}
-          height={brainH}
-          viewBox="0 0 100 108"
-          style={{ display: 'block', overflow: 'visible' }}
-        >
-          <path
-            d={RIGHT_PATH}
-            fill="var(--pink-400)"
-            stroke="var(--navy-900)"
-            strokeWidth="3.2"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-          />
-          {rightFolds}
-          {grooveOpacity > 0 && (
-            <path
-              d="M50 5 C49 22 51 42 50 60 C49 78 51 90 50 100"
-              stroke="var(--navy-900)"
-              strokeWidth="2"
-              strokeLinecap="round"
-              fill="none"
-              opacity={grooveOpacity}
-            />
-          )}
-        </svg>
+      <div style={{ ...slot, transform: `translate3d(${tx}px, 0, 0)` }}>
+        <BrainHalf side="right" width={brainW} height={brainH} groove={grooveOpacity} />
       </div>
       {label && (
         <div

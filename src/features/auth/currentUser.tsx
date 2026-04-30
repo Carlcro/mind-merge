@@ -1,11 +1,16 @@
-// Swappable user identity. When real auth lands, replace the body of
-// `useCurrentUserId` with the auth provider's user-id hook and delete the rest.
-// No other file should import from localStorage or read `?user=`.
+// Swappable user identity. Two modes (see authMode.ts):
+//   - 'dev'    : localStorage-backed picker, multiple fake users on one device
+//   - 'instant': real magic-code auth, identity is the linked profile of the
+//                signed-in `$users` row
+//
+// Everything downstream consumes only `useCurrentUserId` / `useCurrentUser`,
+// so route components don't need to know which mode is active.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { id } from '@instantdb/react'
 import { db } from '../../lib/instant'
 import { Avatar, toneFromName } from '../../components/primitives'
+import { AUTH_MODE } from './authMode'
 
 const STORAGE_KEY = 'mindMerge.currentUserId'
 
@@ -33,12 +38,14 @@ function notify() {
   for (const fn of listeners) fn()
 }
 
+// Dev-mode only — switching identity in prod happens via sign-in/out.
 export function setCurrentUserId(id: string | null) {
+  if (AUTH_MODE !== 'dev') return
   writeStoredId(id)
   notify()
 }
 
-export function useCurrentUserId(): string | null {
+function useDevCurrentUserId(): string | null {
   const [id, setId] = useState<string | null>(() => readStoredId())
 
   useEffect(() => {
@@ -65,6 +72,27 @@ export function useCurrentUserId(): string | null {
   return id
 }
 
+// In instant mode the "current user id" is the id of the profile (`users`
+// row) linked to the signed-in `$users` row. Until both the auth and the
+// profile lookup resolve we return null. SignInGate ensures children don't
+// render in the meantime.
+function useInstantCurrentUserId(): string | null {
+  const { user } = db.useAuth()
+  const { data } = db.useQuery(
+    user ? { $users: { $: { where: { id: user.id } }, profile: {} } } : null,
+  )
+  if (!user) return null
+  return data?.$users?.[0]?.profile?.id ?? null
+}
+
+export function useCurrentUserId(): string | null {
+  // The two hooks have stable call signatures across renders because
+  // AUTH_MODE is fixed at build time, so this conditional doesn't violate
+  // the rules of hooks.
+  if (AUTH_MODE === 'instant') return useInstantCurrentUserId()
+  return useDevCurrentUserId()
+}
+
 export function useCurrentUser() {
   const userId = useCurrentUserId()
   const { data, isLoading } = db.useQuery(
@@ -75,8 +103,8 @@ export function useCurrentUser() {
 }
 
 // Compact picker chip that opens a popover. Used in screen headers.
-// This is the temporary "fake auth" affordance — when real auth lands, replace
-// the popover content with a simple sign-out button.
+// In dev mode: switch/create test users.
+// In instant mode: show the signed-in display name and a sign-out button.
 export function UserPickerChip() {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement | null>(null)
@@ -134,9 +162,75 @@ export function UserPickerChip() {
             minWidth: 240,
           }}
         >
-          <PickerPanel onClose={() => setOpen(false)} />
+          {AUTH_MODE === 'instant' ? (
+            <SignedInPanel onClose={() => setOpen(false)} />
+          ) : (
+            <PickerPanel onClose={() => setOpen(false)} />
+          )}
         </div>
       )}
+    </div>
+  )
+}
+
+function SignedInPanel({ onClose }: { onClose: () => void }) {
+  const { user: authUser } = db.useAuth()
+  const { user: profile } = useCurrentUser()
+  const [signingOut, setSigningOut] = useState(false)
+  const signOut = async () => {
+    setSigningOut(true)
+    try {
+      await db.auth.signOut()
+      onClose()
+    } finally {
+      setSigningOut(false)
+    }
+  }
+  return (
+    <div
+      className="surf"
+      style={{
+        padding: 14,
+        background: 'var(--navy-800)',
+        border: '1px solid var(--line)',
+        boxShadow: '0 18px 40px -10px rgba(0,0,0,0.6)',
+      }}
+    >
+      <div className="eyebrow" style={{ marginBottom: 8 }}>signed in as</div>
+      {profile && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
+          <Avatar
+            name={profile.displayName}
+            tone={toneFromName(profile.displayName)}
+            size={32}
+          />
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontWeight: 800, fontSize: 14 }}>{profile.displayName}</div>
+            <div
+              style={{
+                fontSize: 11,
+                fontWeight: 600,
+                color: 'var(--text-dim)',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+              }}
+            >
+              {authUser?.email}
+            </div>
+          </div>
+        </div>
+      )}
+      <hr className="hr" style={{ margin: '12px 0' }} />
+      <button
+        type="button"
+        onClick={signOut}
+        disabled={signingOut}
+        className="btn"
+        style={{ width: '100%', fontSize: 13, padding: '8px 12px' }}
+      >
+        {signingOut ? 'signing out…' : 'sign out'}
+      </button>
     </div>
   )
 }
