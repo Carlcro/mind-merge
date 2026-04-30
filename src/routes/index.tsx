@@ -176,7 +176,6 @@ function LobbyForUser({
 
   const active = games.filter((g) => g.status === 'active')
   const won = games.filter((g) => g.status === 'won')
-  const yourTurnCount = active.filter((g) => isYourTurn(g, userId)).length
 
   return (
     <>
@@ -204,9 +203,8 @@ function LobbyForUser({
           marginBottom: 10,
         }}
       >
-        <span className="pulse" />
         <span className="eyebrow" style={{ color: 'var(--pink-300)' }}>
-          your turn · {yourTurnCount}
+          minds merging · {active.length}
         </span>
       </div>
 
@@ -420,7 +418,6 @@ function ActiveGameSticker({
             their turn · round {round?.roundNumber ?? 1}
           </div>
         </div>
-        <div style={{ fontSize: 20, color: 'var(--text-faint)' }}>···</div>
       </div>
     </Link>
   )

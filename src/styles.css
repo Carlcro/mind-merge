@@ -184,29 +184,6 @@ body {
 .av.cream { background: var(--cream); color: var(--navy-900); }
 .av.dark { background: var(--navy-700); color: var(--lilac-300); border: 1px solid var(--line); }
 
-/* ─── Pulse ────────────────────────────────────────────── */
-.pulse {
-  width: 8px; height: 8px;
-  border-radius: 50%;
-  background: var(--pink-400);
-  position: relative;
-  display: inline-block;
-  flex-shrink: 0;
-}
-.pulse::after {
-  content: '';
-  position: absolute;
-  inset: -3px;
-  border-radius: 50%;
-  border: 1.5px solid var(--pink-400);
-  opacity: 0.4;
-  animation: pulseRing 1.6s ease-out infinite;
-}
-@keyframes pulseRing {
-  0% { transform: scale(0.6); opacity: 0.6; }
-  100% { transform: scale(1.8); opacity: 0; }
-}
-
 /* ─── Reveal beat ──────────────────────────────────────────
    Plays for ~1.8s between submission and the next round.
    Choreography (kept in sync with useRevealBrainProgress):
@@ -547,6 +524,9 @@ input:focus, select:focus, textarea:focus, button:focus { outline: none; }
   max-width: 520px;
   margin: 0 auto;
   min-height: 100vh;
+  /* dvh tracks the visual viewport so the on-screen keyboard doesn't
+     push the submission field below the visible area on mobile. */
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
 }

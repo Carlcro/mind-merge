@@ -862,11 +862,21 @@ function SubmissionField({
   const [localWord, setLocalWord] = useState(() =>
     readLocalWord(gameId, round.roundNumber, userId),
   )
+  const buttonRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     setDraft('')
     setLocalWord(readLocalWord(gameId, round.roundNumber, userId))
   }, [gameId, round.roundNumber, userId])
+
+  // On mobile, the on-screen keyboard can cover the submit button after the
+  // input takes focus. Pull the button back into view once the keyboard has
+  // had a moment to animate in.
+  const handleInputFocus = () => {
+    setTimeout(() => {
+      buttonRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
+    }, 300)
+  }
 
   const submit = async () => {
     const word = draft.trim()
@@ -967,6 +977,7 @@ function SubmissionField({
             onKeyDown={(e) => {
               if (e.key === 'Enter') submit()
             }}
+            onFocus={handleInputFocus}
             placeholder="…"
             autoFocus
             disabled={submitting}
@@ -995,6 +1006,7 @@ function SubmissionField({
           />
         </div>
         <button
+          ref={buttonRef}
           type="button"
           className="btn btn-primary btn-large"
           onClick={submit}
@@ -1024,6 +1036,7 @@ function SubmissionField({
           onKeyDown={(e) => {
             if (e.key === 'Enter') submit()
           }}
+          onFocus={handleInputFocus}
           autoFocus
           disabled={submitting}
           placeholder="your guess"
@@ -1039,6 +1052,7 @@ function SubmissionField({
         />
       </div>
       <button
+        ref={buttonRef}
         type="button"
         className="btn btn-primary"
         onClick={submit}
