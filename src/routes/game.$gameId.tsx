@@ -10,6 +10,12 @@ import {
   Halves,
   Word,
 } from '../components/primitives'
+import {
+  ReactableWord,
+  ReactionPills,
+  type ReactionData,
+  type TargetSlot,
+} from '../features/reactions/ReactionBar'
 
 export const Route = createFileRoute('/game/$gameId')({ component: GameView })
 
@@ -50,6 +56,7 @@ type Round = {
   player1Submitted: boolean
   player2Submitted: boolean
   completedAt?: number | null
+  reactions?: ReactionData[]
 }
 
 type Game = {
@@ -129,7 +136,11 @@ function GameBody({ gameId, userId }: { gameId: string; userId: string }) {
       $: { where: { id: gameId } },
       player1: {},
       player2: {},
-      rounds: {},
+      rounds: {
+        reactions: {
+          fromUser: {},
+        },
+      },
     },
   })
 
@@ -299,6 +310,7 @@ function GameInner({
     <ActiveRoundScreen
       game={game}
       round={currentRound}
+      previousRound={previousRound}
       anchors={anchors}
       history={completedRounds}
       opponent={opponent}
@@ -424,6 +436,7 @@ function FirstWordScreen({
 function ActiveRoundScreen({
   game,
   round,
+  previousRound,
   anchors,
   history,
   opponent,
@@ -432,6 +445,7 @@ function ActiveRoundScreen({
 }: {
   game: Game
   round: Round
+  previousRound: Round | null
   anchors: { a: string; b: string } | null
   history: Round[]
   opponent: { id: string; displayName: string }
@@ -446,6 +460,11 @@ function ActiveRoundScreen({
   const olderHistory = history.slice(0, -1)
   const meAnchor = isPlayer1 ? anchors?.a : anchors?.b
   const themAnchor = isPlayer1 ? anchors?.b : anchors?.a
+  // The anchor words live on the previous round, so reactions on them are
+  // attached there. Slot follows absolute player slot, not the viewer side.
+  const themAnchorSlot: TargetSlot = isPlayer1 ? 'player2' : 'player1'
+  const meAnchorSlot: TargetSlot = isPlayer1 ? 'player1' : 'player2'
+  const anchorReactions = previousRound?.reactions ?? []
 
   return (
     <>
@@ -491,7 +510,11 @@ function ActiveRoundScreen({
         }}
       >
         {olderHistory.length > 0 && (
-          <PathHistory rows={olderHistory} isPlayer1={isPlayer1} />
+          <PathHistory
+            rows={olderHistory}
+            isPlayer1={isPlayer1}
+            userId={userId}
+          />
         )}
 
         <div
@@ -527,18 +550,68 @@ function ActiveRoundScreen({
               <div className="eyebrow" style={{ fontSize: 9, marginBottom: 4 }}>
                 {opponent.displayName.toLowerCase()}
               </div>
-              <Word size={26} color="var(--lilac-300)">
-                {themAnchor ?? '…'}
-              </Word>
+              {previousRound && themAnchor ? (
+                <ReactableWord
+                  roundId={previousRound.id}
+                  reactions={anchorReactions}
+                  currentUserId={userId}
+                  targetSlot={themAnchorSlot}
+                  popoverAlign="center"
+                >
+                  <Word size={26} color="var(--lilac-300)">
+                    {themAnchor}
+                  </Word>
+                </ReactableWord>
+              ) : (
+                <Word size={26} color="var(--lilac-300)">
+                  {themAnchor ?? '…'}
+                </Word>
+              )}
+              {previousRound && (
+                <div style={{ marginTop: 6 }}>
+                  <ReactionPills
+                    roundId={previousRound.id}
+                    reactions={anchorReactions}
+                    currentUserId={userId}
+                    targetSlot={themAnchorSlot}
+                    align="center"
+                  />
+                </div>
+              )}
             </div>
             <Halves size={44} state="close" />
             <div style={{ textAlign: 'center', flex: 1 }}>
               <div className="eyebrow" style={{ fontSize: 9, marginBottom: 4 }}>
                 you
               </div>
-              <Word size={26} color="var(--pink-300)">
-                {meAnchor ?? '…'}
-              </Word>
+              {previousRound && meAnchor ? (
+                <ReactableWord
+                  roundId={previousRound.id}
+                  reactions={anchorReactions}
+                  currentUserId={userId}
+                  targetSlot={meAnchorSlot}
+                  popoverAlign="center"
+                >
+                  <Word size={26} color="var(--pink-300)">
+                    {meAnchor}
+                  </Word>
+                </ReactableWord>
+              ) : (
+                <Word size={26} color="var(--pink-300)">
+                  {meAnchor ?? '…'}
+                </Word>
+              )}
+              {previousRound && (
+                <div style={{ marginTop: 6 }}>
+                  <ReactionPills
+                    roundId={previousRound.id}
+                    reactions={anchorReactions}
+                    currentUserId={userId}
+                    targetSlot={meAnchorSlot}
+                    align="center"
+                  />
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -566,9 +639,11 @@ function ActiveRoundScreen({
 function PathHistory({
   rows,
   isPlayer1,
+  userId,
 }: {
   rows: Round[]
   isPlayer1: boolean
+  userId: string
 }) {
   const listRef = useRef<HTMLDivElement>(null)
   // Keep the newest row in view when more rounds are added.
@@ -599,7 +674,7 @@ function PathHistory({
           overflowY: 'auto',
           display: 'flex',
           flexDirection: 'column',
-          gap: 6,
+          gap: 10,
           paddingRight: 4,
         }}
       >
@@ -608,47 +683,94 @@ function PathHistory({
           const opacity = 0.6 + recency * 0.4
           const meWord = isPlayer1 ? r.player1Word : r.player2Word
           const themWord = isPlayer1 ? r.player2Word : r.player1Word
+          // The slot a reaction targets is the absolute player slot, so the
+          // reaction follows the word across both players' views. The "left"
+          // word in the row is the opponent's; the "right" is yours.
+          const leftSlot = isPlayer1 ? 'player2' : 'player1'
+          const rightSlot = isPlayer1 ? 'player1' : 'player2'
           return (
             <div
               key={r.id}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                padding: '4px 0',
-                opacity,
-              }}
+              style={{ display: 'flex', flexDirection: 'column', gap: 4 }}
             >
-              <Word size={22} color="var(--lilac-300)">
-                {themWord ?? '?'}
-              </Word>
               <div
                 style={{
-                  flex: 1,
-                  height: 0,
-                  borderTop: '1.5px dashed rgba(255,255,255,0.16)',
-                }}
-              />
-              <span
-                style={{
-                  fontSize: 11,
-                  fontWeight: 800,
-                  color: 'var(--text-faint)',
-                  fontFamily: 'var(--mono)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '4px 0',
+                  opacity,
                 }}
               >
-                {String(r.roundNumber).padStart(2, '0')}
-              </span>
+                <ReactableWord
+                  roundId={r.id}
+                  reactions={r.reactions ?? []}
+                  currentUserId={userId}
+                  targetSlot={leftSlot}
+                  popoverAlign="left"
+                >
+                  <Word size={22} color="var(--lilac-300)">
+                    {themWord ?? '?'}
+                  </Word>
+                </ReactableWord>
+                <div
+                  style={{
+                    flex: 1,
+                    height: 0,
+                    borderTop: '1.5px dashed rgba(255,255,255,0.16)',
+                  }}
+                />
+                <span
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 800,
+                    color: 'var(--text-faint)',
+                    fontFamily: 'var(--mono)',
+                  }}
+                >
+                  {String(r.roundNumber).padStart(2, '0')}
+                </span>
+                <div
+                  style={{
+                    flex: 1,
+                    height: 0,
+                    borderTop: '1.5px dashed rgba(255,255,255,0.16)',
+                  }}
+                />
+                <ReactableWord
+                  roundId={r.id}
+                  reactions={r.reactions ?? []}
+                  currentUserId={userId}
+                  targetSlot={rightSlot}
+                  popoverAlign="right"
+                >
+                  <Word size={22} color="var(--pink-300)">
+                    {meWord ?? '?'}
+                  </Word>
+                </ReactableWord>
+              </div>
               <div
                 style={{
-                  flex: 1,
-                  height: 0,
-                  borderTop: '1.5px dashed rgba(255,255,255,0.16)',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  gap: 10,
                 }}
-              />
-              <Word size={22} color="var(--pink-300)">
-                {meWord ?? '?'}
-              </Word>
+              >
+                <ReactionPills
+                  roundId={r.id}
+                  reactions={r.reactions ?? []}
+                  currentUserId={userId}
+                  targetSlot={leftSlot}
+                  align="left"
+                />
+                <ReactionPills
+                  roundId={r.id}
+                  reactions={r.reactions ?? []}
+                  currentUserId={userId}
+                  targetSlot={rightSlot}
+                  align="right"
+                />
+              </div>
             </div>
           )
         })}
@@ -973,7 +1095,7 @@ function useRevealBrainProgress() {
 function WonView({
   game,
   history,
-  userId: _userId,
+  userId,
 }: {
   game: Game
   history: Round[]
@@ -983,12 +1105,12 @@ function WonView({
     <>
       <BackgroundAura variant="win" />
       <WinCelebration game={game} history={history} />
-      <PathView history={history} />
+      <PathView history={history} userId={userId} />
     </>
   )
 }
 
-function PathView({ history }: { history: Round[] }) {
+function PathView({ history, userId }: { history: Round[]; userId: string }) {
   const [open, setOpen] = useState(false)
   if (history.length === 0) return null
   const reversed = [...history].sort((a, b) => a.roundNumber - b.roundNumber)
@@ -1036,57 +1158,96 @@ function PathView({ history }: { history: Round[] }) {
                 key={r.id}
                 style={{
                   display: 'flex',
-                  alignItems: 'center',
-                  gap: 10,
+                  flexDirection: 'column',
+                  gap: 4,
                   padding: '9px 0',
                 }}
               >
-                <span
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 800,
-                    color: 'var(--text-faint)',
-                    fontFamily: 'var(--mono)',
-                    width: 20,
-                  }}
+                <div
+                  style={{ display: 'flex', alignItems: 'center', gap: 10 }}
                 >
-                  {String(r.roundNumber).padStart(2, '0')}
-                </span>
-                <Word
-                  size={20}
-                  color={
-                    merged ? 'var(--pink-300)' : 'var(--lilac-300)'
-                  }
-                >
-                  {r.player1Word ?? '?'}
-                </Word>
+                  <span
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 800,
+                      color: 'var(--text-faint)',
+                      fontFamily: 'var(--mono)',
+                      width: 20,
+                    }}
+                  >
+                    {String(r.roundNumber).padStart(2, '0')}
+                  </span>
+                  <ReactableWord
+                    roundId={r.id}
+                    reactions={r.reactions ?? []}
+                    currentUserId={userId}
+                    targetSlot="player1"
+                    popoverAlign="left"
+                  >
+                    <Word
+                      size={20}
+                      color={merged ? 'var(--pink-300)' : 'var(--lilac-300)'}
+                    >
+                      {r.player1Word ?? '?'}
+                    </Word>
+                  </ReactableWord>
+                  <div
+                    style={{
+                      flex: 1,
+                      height: 0,
+                      borderTop: merged
+                        ? '3px solid var(--pink-400)'
+                        : '1.5px dashed var(--line)',
+                    }}
+                  />
+                  {merged ? <span style={{ fontSize: 16 }}>✦</span> : null}
+                  <div
+                    style={{
+                      flex: 1,
+                      height: 0,
+                      borderTop: merged
+                        ? '3px solid var(--pink-400)'
+                        : '1.5px dashed var(--line)',
+                    }}
+                  />
+                  <ReactableWord
+                    roundId={r.id}
+                    reactions={r.reactions ?? []}
+                    currentUserId={userId}
+                    targetSlot="player2"
+                    popoverAlign="right"
+                  >
+                    <Word
+                      size={20}
+                      color={merged ? 'var(--pink-300)' : 'var(--lilac-300)'}
+                    >
+                      {r.player2Word ?? '?'}
+                    </Word>
+                  </ReactableWord>
+                </div>
                 <div
                   style={{
-                    flex: 1,
-                    height: 0,
-                    borderTop: merged
-                      ? '3px solid var(--pink-400)'
-                      : '1.5px dashed var(--line)',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    gap: 10,
+                    paddingLeft: 28,
                   }}
-                />
-                {merged ? <span style={{ fontSize: 16 }}>✦</span> : null}
-                <div
-                  style={{
-                    flex: 1,
-                    height: 0,
-                    borderTop: merged
-                      ? '3px solid var(--pink-400)'
-                      : '1.5px dashed var(--line)',
-                  }}
-                />
-                <Word
-                  size={20}
-                  color={
-                    merged ? 'var(--pink-300)' : 'var(--lilac-300)'
-                  }
                 >
-                  {r.player2Word ?? '?'}
-                </Word>
+                  <ReactionPills
+                    roundId={r.id}
+                    reactions={r.reactions ?? []}
+                    currentUserId={userId}
+                    targetSlot="player1"
+                    align="left"
+                  />
+                  <ReactionPills
+                    roundId={r.id}
+                    reactions={r.reactions ?? []}
+                    currentUserId={userId}
+                    targetSlot="player2"
+                    align="right"
+                  />
+                </div>
               </div>
             )
           })}

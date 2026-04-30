@@ -39,6 +39,14 @@ const rules = {
       player2Word: 'data.player1Submitted == true && data.player2Submitted == true',
     },
   },
+  reactions: {
+    allow: {
+      view: 'true',
+      create: 'true',
+      update: 'false',
+      delete: 'true',
+    },
+  },
 } satisfies InstantRules
 
 export default rules

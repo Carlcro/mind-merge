@@ -22,6 +22,15 @@ const _schema = i.schema({
       player2Submitted: i.boolean(),
       completedAt: i.number().optional(),
     }),
+
+    reactions: i.entity({
+      emoji: i.string(),
+      // Which word this reaction is attached to within the round —
+      // 'player1' or 'player2'. Stored as the absolute slot so the
+      // reaction follows the word, not the viewer's perspective.
+      targetSlot: i.string().optional(),
+      createdAt: i.number().indexed(),
+    }),
   },
 
   links: {
@@ -36,6 +45,14 @@ const _schema = i.schema({
     roundGame: {
       forward: { on: 'rounds', has: 'one', label: 'game' },
       reverse: { on: 'games', has: 'many', label: 'rounds' },
+    },
+    reactionRound: {
+      forward: { on: 'reactions', has: 'one', label: 'round' },
+      reverse: { on: 'rounds', has: 'many', label: 'reactions' },
+    },
+    reactionFromUser: {
+      forward: { on: 'reactions', has: 'one', label: 'fromUser' },
+      reverse: { on: 'users', has: 'many', label: 'reactionsGiven' },
     },
   },
 })
