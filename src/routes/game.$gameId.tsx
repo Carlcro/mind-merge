@@ -263,6 +263,25 @@ function GameInner({
     )
   }
 
+  // Both players submitted, words are visible, resolution hasn't fired yet:
+  // the leader is holding REVEAL_HOLD_MS so the moment can land.
+  const revealing =
+    currentRound.player1Submitted &&
+    currentRound.player2Submitted &&
+    !!currentRound.player1Word &&
+    !!currentRound.player2Word &&
+    currentRound.completedAt == null
+
+  if (revealing) {
+    return (
+      <RevealView
+        round={currentRound}
+        opponent={opponent}
+        isPlayer1={isPlayer1}
+      />
+    )
+  }
+
   if (currentRound.roundNumber === 1) {
     return (
       <FirstWordScreen
@@ -839,6 +858,117 @@ function SubmissionField({
   )
 }
 
+// ─── Reveal view: the "almost!" beat between submission and next round ─
+// Both players see this for ~REVEAL_HOLD_MS while the leader holds the
+// resolver. The moment is layered:
+//   • opponent's word fades up first, yours follows ~180ms behind
+//   • the brain rushes to almost-merged then bounces back to "close"
+//     (echoes the welcome screen vocabulary, but stops short of merging)
+//   • a soft pink "spark" pulses through the brain at peak
+//   • a hand-painted "almost!" + a one-line hint settle in below
+// Copy varies per round (deterministic by round.id) so repeat rounds in
+// the same game feel a little different each time.
+const REVEAL_HEADLINES = [
+  'almost!',
+  'so close.',
+  'not quite.',
+  'keep going!',
+  'between these…',
+]
+const REVEAL_HINTS = [
+  'one more round.',
+  'closer than before.',
+  'the path continues.',
+  "let's keep merging.",
+  'find what lives between.',
+]
+
+function pickStable<T>(seed: string, options: readonly T[], salt: number): T {
+  let h = 2166136261 >>> 0
+  for (let i = 0; i < seed.length; i++) {
+    h ^= seed.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  h = (h ^ Math.imul(salt, 2654435761)) >>> 0
+  return options[h % options.length]!
+}
+
+function RevealView({
+  round,
+  opponent,
+  isPlayer1,
+}: {
+  round: Round
+  opponent: { id: string; displayName: string }
+  isPlayer1: boolean
+}) {
+  const meWord = isPlayer1 ? round.player1Word ?? '' : round.player2Word ?? ''
+  const themWord = isPlayer1 ? round.player2Word ?? '' : round.player1Word ?? ''
+
+  const headline = useMemo(
+    () => pickStable(round.id, REVEAL_HEADLINES, 1),
+    [round.id],
+  )
+  const hint = useMemo(() => pickStable(round.id, REVEAL_HINTS, 7), [round.id])
+
+  const progress = useRevealBrainProgress()
+
+  return (
+    <div className="reveal-view">
+      <div className="reveal-eyebrow">{headline}</div>
+      <div className="reveal-row">
+        <div className="reveal-word-cell reveal-word-them">
+          <div className="reveal-author">{opponent.displayName.toLowerCase()}</div>
+          <Word size={42} color="var(--lilac-300)">
+            {themWord}
+          </Word>
+        </div>
+        <div className="reveal-brain">
+          <Halves size={140} progress={progress} />
+          <span className="reveal-spark" aria-hidden />
+        </div>
+        <div className="reveal-word-cell reveal-word-me">
+          <div className="reveal-author">you</div>
+          <Word size={42} color="var(--pink-300)">
+            {meWord}
+          </Word>
+        </div>
+      </div>
+      <div className="reveal-hint">{hint}</div>
+    </div>
+  )
+}
+
+// rAF-driven brain timeline for the reveal.
+//   0 – 250ms: held apart while the words fade in
+// 250 – 800ms: rush from apart → almost-merged (0 → 0.92)
+// 800 –1000ms: hold at the peak — this is the "spark" moment
+//1000 –1300ms: bounce back to "close" (0.92 → 0.70)
+// 1300ms+:    settle at close
+function useRevealBrainProgress() {
+  const [p, setP] = useState(0)
+  useEffect(() => {
+    let raf = 0
+    const start = performance.now()
+    const easeInOut = (t: number) =>
+      t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
+    const tick = (now: number) => {
+      const t = now - start
+      let v: number
+      if (t < 250) v = 0
+      else if (t < 800) v = easeInOut((t - 250) / 550) * 0.92
+      else if (t < 1000) v = 0.92
+      else if (t < 1300) v = 0.92 - easeInOut((t - 1000) / 300) * 0.22
+      else v = 0.7
+      setP(v)
+      if (t < 1400) raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [])
+  return p
+}
+
 // ─── Win view: choreographed merge celebration ─────────────────────────
 function WonView({
   game,
@@ -967,6 +1097,11 @@ function PathView({ history }: { history: Round[] }) {
 }
 
 // ─── Resolver: leader runs win-or-next-round ───────────────────────────
+// Wins resolve immediately (the WinCelebration screen handles its own beat).
+// Non-wins are deliberately held for REVEAL_HOLD_MS so both players get a
+// readable "almost" moment before the next round's anchors take over.
+const REVEAL_HOLD_MS = 1800
+
 function useResolution({
   game,
   rounds,
@@ -976,6 +1111,18 @@ function useResolution({
   rounds: Round[]
   isLeader: boolean
 }) {
+  // Rounds we've already kicked off resolution for, so re-runs of the effect
+  // (caused by `rounds` updates during the held window) don't enqueue extras.
+  const processedRef = useRef<Set<string>>(new Set())
+  const timersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set())
+
+  useEffect(() => {
+    return () => {
+      for (const t of timersRef.current) clearTimeout(t)
+      timersRef.current.clear()
+    }
+  }, [])
+
   useEffect(() => {
     if (!isLeader) return
     if (game.status === 'won') return
@@ -989,13 +1136,16 @@ function useResolution({
         r.completedAt == null,
     )
     if (!ready) return
+    if (processedRef.current.has(ready.id)) return
 
     const w1 = ready.player1Word!
     const w2 = ready.player2Word!
     const matched = norm(w1) === norm(w2)
-    const now = Date.now()
+
+    processedRef.current.add(ready.id)
 
     if (matched) {
+      const now = Date.now()
       void db.transact([
         db.tx.rounds[ready.id].update({ completedAt: now }),
         db.tx.games[game.id].update({
@@ -1004,7 +1154,13 @@ function useResolution({
           updatedAt: now,
         }),
       ])
-    } else {
+      return
+    }
+
+    // Hold the moment so both players can read each other's words.
+    const timer = setTimeout(() => {
+      timersRef.current.delete(timer)
+      const now = Date.now()
       const nextNumber = ready.roundNumber + 1
       const nextExists = rounds.some((r) => r.roundNumber === nextNumber)
       if (nextExists) {
@@ -1023,6 +1179,7 @@ function useResolution({
           db.tx.games[game.id].update({ updatedAt: now }),
         ])
       }
-    }
+    }, REVEAL_HOLD_MS)
+    timersRef.current.add(timer)
   }, [game.id, game.status, isLeader, rounds])
 }
