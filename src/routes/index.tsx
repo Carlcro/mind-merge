@@ -6,6 +6,7 @@ import {
   UserPickerChip,
   useCurrentUser,
 } from '../features/auth/currentUser'
+import { NotificationsBell } from '../features/notifications/NotificationsBell'
 import {
   Avatar,
   Halves,
@@ -69,7 +70,10 @@ function Header({ user }: { user: { displayName: string } | null }) {
           )}
         </div>
       </div>
-      <UserPickerChip />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <NotificationsBell />
+        <UserPickerChip />
+      </div>
     </div>
   )
 }

@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { id } from '@instantdb/react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { db } from '../lib/instant'
 import { UserPickerChip, useCurrentUserId } from '../features/auth/currentUser'
+import { NotificationsBell } from '../features/notifications/NotificationsBell'
 import { WinCelebration } from '../features/win/celebration'
 import {
   Avatar,
@@ -16,6 +17,12 @@ import {
   type ReactionData,
   type TargetSlot,
 } from '../features/reactions/ReactionBar'
+import {
+  notifyPartnerAlmost,
+  notifyPartnerReaction,
+  notifyPartnerWin,
+  notifyPartnerYourTurn,
+} from '../features/notifications/triggers'
 
 export const Route = createFileRoute('/game/$gameId')({ component: GameView })
 
@@ -107,7 +114,10 @@ function TopBar() {
       >
         ←
       </Link>
-      <UserPickerChip />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <NotificationsBell />
+        <UserPickerChip />
+      </div>
     </div>
   )
 }
@@ -262,9 +272,31 @@ function GameInner({
   const leaderId =
     game.player1.id < game.player2.id ? game.player1.id : game.player2.id
   const isLeader = userId === leaderId
-  useResolution({ game, rounds, isLeader })
+  useResolution({ game, rounds, isLeader, me, opponent })
 
-  if (won) return <WonView game={game} history={completedRounds} userId={userId} />
+  // Notification fired when the current user adds a reaction. The recipient
+  // is always the other player in this game.
+  const onReact = useCallback(
+    (emoji: string) => {
+      void notifyPartnerReaction({
+        partnerUserId: opponent.id,
+        fromName: me.displayName,
+        emoji,
+        gameId: game.id,
+      })
+    },
+    [opponent.id, me.displayName, game.id],
+  )
+
+  if (won)
+    return (
+      <WonView
+        game={game}
+        history={completedRounds}
+        userId={userId}
+        onReact={onReact}
+      />
+    )
 
   if (!currentRound) {
     return (
@@ -313,9 +345,11 @@ function GameInner({
       previousRound={previousRound}
       anchors={anchors}
       history={completedRounds}
+      me={me}
       opponent={opponent}
       userId={userId}
       isPlayer1={isPlayer1}
+      onReact={onReact}
     />
   )
 }
@@ -408,6 +442,8 @@ function FirstWordScreen({
           round={round}
           userId={userId}
           isPlayer1={isPlayer1}
+          me={me}
+          opponent={opponent}
           large
         />
 
@@ -439,18 +475,22 @@ function ActiveRoundScreen({
   previousRound,
   anchors,
   history,
+  me,
   opponent,
   userId,
   isPlayer1,
+  onReact,
 }: {
   game: Game
   round: Round
   previousRound: Round | null
   anchors: { a: string; b: string } | null
   history: Round[]
+  me: { id: string; displayName: string }
   opponent: { id: string; displayName: string }
   userId: string
   isPlayer1: boolean
+  onReact: (emoji: string) => void
 }) {
   const meSubmitted = isPlayer1 ? round.player1Submitted : round.player2Submitted
   const themSubmitted = isPlayer1 ? round.player2Submitted : round.player1Submitted
@@ -514,6 +554,7 @@ function ActiveRoundScreen({
             rows={olderHistory}
             isPlayer1={isPlayer1}
             userId={userId}
+            onReact={onReact}
           />
         )}
 
@@ -557,6 +598,7 @@ function ActiveRoundScreen({
                   currentUserId={userId}
                   targetSlot={themAnchorSlot}
                   popoverAlign="center"
+                  onReact={onReact}
                 >
                   <Word size={26} color="var(--lilac-300)">
                     {themAnchor}
@@ -575,6 +617,7 @@ function ActiveRoundScreen({
                     currentUserId={userId}
                     targetSlot={themAnchorSlot}
                     align="center"
+                    onReact={onReact}
                   />
                 </div>
               )}
@@ -591,6 +634,7 @@ function ActiveRoundScreen({
                   currentUserId={userId}
                   targetSlot={meAnchorSlot}
                   popoverAlign="center"
+                  onReact={onReact}
                 >
                   <Word size={26} color="var(--pink-300)">
                     {meAnchor}
@@ -609,6 +653,7 @@ function ActiveRoundScreen({
                     currentUserId={userId}
                     targetSlot={meAnchorSlot}
                     align="center"
+                    onReact={onReact}
                   />
                 </div>
               )}
@@ -623,6 +668,8 @@ function ActiveRoundScreen({
           round={round}
           userId={userId}
           isPlayer1={isPlayer1}
+          me={me}
+          opponent={opponent}
           waitingLabel={
             meSubmitted
               ? themSubmitted
@@ -640,10 +687,12 @@ function PathHistory({
   rows,
   isPlayer1,
   userId,
+  onReact,
 }: {
   rows: Round[]
   isPlayer1: boolean
   userId: string
+  onReact: (emoji: string) => void
 }) {
   const listRef = useRef<HTMLDivElement>(null)
   // Keep the newest row in view when more rounds are added.
@@ -708,6 +757,7 @@ function PathHistory({
                   currentUserId={userId}
                   targetSlot={leftSlot}
                   popoverAlign="left"
+                  onReact={onReact}
                 >
                   <Word size={22} color="var(--lilac-300)">
                     {themWord ?? '?'}
@@ -743,6 +793,7 @@ function PathHistory({
                   currentUserId={userId}
                   targetSlot={rightSlot}
                   popoverAlign="right"
+                  onReact={onReact}
                 >
                   <Word size={22} color="var(--pink-300)">
                     {meWord ?? '?'}
@@ -762,6 +813,7 @@ function PathHistory({
                   currentUserId={userId}
                   targetSlot={leftSlot}
                   align="left"
+                  onReact={onReact}
                 />
                 <ReactionPills
                   roundId={r.id}
@@ -769,6 +821,7 @@ function PathHistory({
                   currentUserId={userId}
                   targetSlot={rightSlot}
                   align="right"
+                  onReact={onReact}
                 />
               </div>
             </div>
@@ -785,6 +838,8 @@ function SubmissionField({
   round,
   userId,
   isPlayer1,
+  me,
+  opponent,
   large = false,
   waitingLabel = null,
 }: {
@@ -792,10 +847,15 @@ function SubmissionField({
   round: Round
   userId: string
   isPlayer1: boolean
+  me: { id: string; displayName: string }
+  opponent: { id: string; displayName: string }
   large?: boolean
   waitingLabel?: string | null
 }) {
   const meSubmitted = isPlayer1 ? round.player1Submitted : round.player2Submitted
+  const themSubmittedAtSubmit = isPlayer1
+    ? round.player2Submitted
+    : round.player1Submitted
 
   const [draft, setDraft] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -823,6 +883,17 @@ function SubmissionField({
       )
       await db.transact(db.tx.games[gameId].update({ updatedAt: Date.now() }))
       setDraft('')
+
+      // Notify the partner only when we're the first to submit. If the partner
+      // already submitted before us, the round is about to resolve — the
+      // resolution path will send the win/almost notification instead.
+      if (!themSubmittedAtSubmit) {
+        void notifyPartnerYourTurn({
+          partnerUserId: opponent.id,
+          fromName: me.displayName,
+          gameId,
+        })
+      }
     } finally {
       setSubmitting(false)
     }
@@ -1096,21 +1167,31 @@ function WonView({
   game,
   history,
   userId,
+  onReact,
 }: {
   game: Game
   history: Round[]
   userId: string
+  onReact: (emoji: string) => void
 }) {
   return (
     <>
       <BackgroundAura variant="win" />
       <WinCelebration game={game} history={history} />
-      <PathView history={history} userId={userId} />
+      <PathView history={history} userId={userId} onReact={onReact} />
     </>
   )
 }
 
-function PathView({ history, userId }: { history: Round[]; userId: string }) {
+function PathView({
+  history,
+  userId,
+  onReact,
+}: {
+  history: Round[]
+  userId: string
+  onReact: (emoji: string) => void
+}) {
   const [open, setOpen] = useState(false)
   if (history.length === 0) return null
   const reversed = [...history].sort((a, b) => a.roundNumber - b.roundNumber)
@@ -1183,6 +1264,7 @@ function PathView({ history, userId }: { history: Round[]; userId: string }) {
                     currentUserId={userId}
                     targetSlot="player1"
                     popoverAlign="left"
+                    onReact={onReact}
                   >
                     <Word
                       size={20}
@@ -1216,6 +1298,7 @@ function PathView({ history, userId }: { history: Round[]; userId: string }) {
                     currentUserId={userId}
                     targetSlot="player2"
                     popoverAlign="right"
+                    onReact={onReact}
                   >
                     <Word
                       size={20}
@@ -1239,6 +1322,7 @@ function PathView({ history, userId }: { history: Round[]; userId: string }) {
                     currentUserId={userId}
                     targetSlot="player1"
                     align="left"
+                    onReact={onReact}
                   />
                   <ReactionPills
                     roundId={r.id}
@@ -1246,6 +1330,7 @@ function PathView({ history, userId }: { history: Round[]; userId: string }) {
                     currentUserId={userId}
                     targetSlot="player2"
                     align="right"
+                    onReact={onReact}
                   />
                 </div>
               </div>
@@ -1267,10 +1352,14 @@ function useResolution({
   game,
   rounds,
   isLeader,
+  me,
+  opponent,
 }: {
   game: Game
   rounds: Round[]
   isLeader: boolean
+  me: { id: string; displayName: string }
+  opponent: { id: string; displayName: string }
 }) {
   // Rounds we've already kicked off resolution for, so re-runs of the effect
   // (caused by `rounds` updates during the held window) don't enqueue extras.
@@ -1315,6 +1404,12 @@ function useResolution({
           updatedAt: now,
         }),
       ])
+      void notifyPartnerWin({
+        partnerUserId: opponent.id,
+        fromName: me.displayName,
+        word: w1.trim(),
+        gameId: game.id,
+      })
       return
     }
 
@@ -1339,8 +1434,14 @@ function useResolution({
             .link({ game: game.id }),
           db.tx.games[game.id].update({ updatedAt: now }),
         ])
+        void notifyPartnerAlmost({
+          partnerUserId: opponent.id,
+          fromName: me.displayName,
+          gameId: game.id,
+          roundNumber: nextNumber,
+        })
       }
     }, REVEAL_HOLD_MS)
     timersRef.current.add(timer)
-  }, [game.id, game.status, isLeader, rounds])
+  }, [game.id, game.status, isLeader, rounds, me, opponent])
 }

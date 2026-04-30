@@ -53,10 +53,12 @@ function useReactionToggle({
   roundId,
   currentUserId,
   targetSlot,
+  onAdd,
 }: {
   roundId: string
   currentUserId: string
   targetSlot: TargetSlot
+  onAdd?: (emoji: string) => void
 }) {
   return useCallback(
     async (emoji: string, mineId: string | null) => {
@@ -70,8 +72,9 @@ function useReactionToggle({
           .update({ emoji, targetSlot, createdAt: Date.now() })
           .link({ round: roundId, fromUser: currentUserId }),
       )
+      onAdd?.(emoji)
     },
-    [roundId, currentUserId, targetSlot],
+    [roundId, currentUserId, targetSlot, onAdd],
   )
 }
 
@@ -84,6 +87,7 @@ export function ReactableWord({
   currentUserId,
   targetSlot,
   popoverAlign = 'left',
+  onReact,
   children,
 }: {
   roundId: string
@@ -91,11 +95,17 @@ export function ReactableWord({
   currentUserId: string
   targetSlot: TargetSlot
   popoverAlign?: Align
+  onReact?: (emoji: string) => void
   children: ReactNode
 }) {
   const [open, setOpen] = useState(false)
   const wrapRef = useRef<HTMLSpanElement | null>(null)
-  const toggle = useReactionToggle({ roundId, currentUserId, targetSlot })
+  const toggle = useReactionToggle({
+    roundId,
+    currentUserId,
+    targetSlot,
+    onAdd: onReact,
+  })
   const groups = useMemo(
     () => groupReactions(reactions, currentUserId, targetSlot),
     [reactions, currentUserId, targetSlot],
@@ -159,18 +169,25 @@ export function ReactionPills({
   currentUserId,
   targetSlot,
   align = 'left',
+  onReact,
 }: {
   roundId: string
   reactions: ReactionData[]
   currentUserId: string
   targetSlot: TargetSlot
   align?: Align
+  onReact?: (emoji: string) => void
 }) {
   const groups = useMemo(
     () => groupReactions(reactions, currentUserId, targetSlot),
     [reactions, currentUserId, targetSlot],
   )
-  const toggle = useReactionToggle({ roundId, currentUserId, targetSlot })
+  const toggle = useReactionToggle({
+    roundId,
+    currentUserId,
+    targetSlot,
+    onAdd: onReact,
+  })
 
   if (groups.length === 0) return null
 

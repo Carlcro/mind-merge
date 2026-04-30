@@ -31,6 +31,17 @@ const _schema = i.schema({
       targetSlot: i.string().optional(),
       createdAt: i.number().indexed(),
     }),
+
+    // Web Push subscription, one per browser/device. Looked up by `endpoint`
+    // (unique per browser) so re-subscribing on the same device replaces the
+    // existing row rather than duplicating it.
+    pushSubscriptions: i.entity({
+      endpoint: i.string().unique().indexed(),
+      p256dh: i.string(),
+      auth: i.string(),
+      userAgent: i.string().optional(),
+      createdAt: i.number().indexed(),
+    }),
   },
 
   links: {
@@ -53,6 +64,10 @@ const _schema = i.schema({
     reactionFromUser: {
       forward: { on: 'reactions', has: 'one', label: 'fromUser' },
       reverse: { on: 'users', has: 'many', label: 'reactionsGiven' },
+    },
+    pushSubscriptionUser: {
+      forward: { on: 'pushSubscriptions', has: 'one', label: 'user' },
+      reverse: { on: 'users', has: 'many', label: 'pushSubscriptions' },
     },
   },
 })

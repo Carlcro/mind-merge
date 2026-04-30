@@ -47,6 +47,20 @@ const rules = {
       delete: 'true',
     },
   },
+  // Push subscriptions are readable by all clients so the sender (player A)
+  // can look up the recipient's (player B's) endpoints and pass them to the
+  // /api/push server endpoint, which signs and forwards. Endpoints alone
+  // aren't enough to send pushes — that requires the VAPID private key,
+  // which lives only on the server. When real auth lands, tighten view to
+  // `auth.id == data.ref('user.id')` so each user reads only their own.
+  pushSubscriptions: {
+    allow: {
+      view: 'true',
+      create: 'true',
+      update: 'true',
+      delete: 'true',
+    },
+  },
 } satisfies InstantRules
 
 export default rules
