@@ -220,6 +220,30 @@ function SplashScreen({ onContinue }: { onContinue: () => void }) {
 type CSSPropertiesWithVars = CSSProperties & Record<`--${string}`, string>
 
 
+// Catches obvious typos (no @, no domain, leading/trailing spaces) without
+// being so strict that unusual-but-valid addresses get rejected. RFC 5322
+// is a black hole; this is the pragmatic web-form check.
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+function looksLikeEmail(s: string) {
+  return EMAIL_RE.test(s.trim())
+}
+
+// Translate raw API error strings into friendly, lowercase brand-voice
+// copy. Falls back to the original message if we don't recognize it.
+function friendlyAuthError(raw: string): string {
+  const m = raw.toLowerCase()
+  if (m.includes('malformed') && m.includes('email')) {
+    return "that doesn't look like a valid email — double-check the spelling?"
+  }
+  if (m.includes('rate') || m.includes('too many')) {
+    return 'too many tries — give it a minute and try again.'
+  }
+  if (m.includes('network') || m.includes('failed to fetch')) {
+    return 'no signal — check your connection and try again.'
+  }
+  return raw
+}
+
 // ─── Email (OnboardB-style) ────────────────────────────────────────────────
 function EmailScreen({
   email,
@@ -234,17 +258,30 @@ function EmailScreen({
 }) {
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  // Show client-side validation only after the user has tried to send or
+  // moved off the field — we don't want to scold them while they're still
+  // typing the first character.
+  const [touched, setTouched] = useState(false)
+  const isValid = looksLikeEmail(email)
+  const showInvalid = touched && email.trim().length > 0 && !isValid
 
   const send = async () => {
     const trimmed = email.trim()
+    setTouched(true)
     if (!trimmed) return
+    if (!looksLikeEmail(trimmed)) {
+      setError("hmm, that doesn't look like an email — try you@example.com")
+      return
+    }
     setSending(true)
     setError(null)
     try {
       await db.auth.sendMagicCode({ email: trimmed })
       onSent()
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'something went wrong')
+      setError(
+        friendlyAuthError(e instanceof Error ? e.message : 'something went wrong'),
+      )
     } finally {
       setSending(false)
     }
@@ -300,14 +337,18 @@ function EmailScreen({
             autoCorrect="off"
             spellCheck={false}
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              setEmail(e.target.value)
+              if (error) setError(null)
+            }}
+            onBlur={() => setTouched(true)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') send()
             }}
             placeholder="you@example.com"
+            aria-invalid={showInvalid || !!error}
             style={{
               width: '100%',
-              borderBottom: '2px solid var(--pink-400)',
               paddingBottom: 8,
               fontFamily: 'var(--sans)',
               fontWeight: 700,
@@ -317,9 +358,24 @@ function EmailScreen({
               border: 'none',
               borderBottomWidth: 2,
               borderBottomStyle: 'solid',
+              borderBottomColor:
+                showInvalid || error ? '#f48a8a' : 'var(--pink-400)',
               outline: 'none',
+              transition: 'border-bottom-color 180ms ease',
             }}
           />
+          {showInvalid && !error && (
+            <div
+              style={{
+                marginTop: 8,
+                fontSize: 12,
+                fontWeight: 700,
+                color: '#f8b6b6',
+              }}
+            >
+              missing the @ or the domain — try you@example.com
+            </div>
+          )}
         </div>
         {error && (
           <div
@@ -331,6 +387,7 @@ function EmailScreen({
               borderRadius: 12,
               color: '#f8b6b6',
               fontSize: 13,
+              lineHeight: 1.4,
             }}
           >
             {error}
@@ -341,7 +398,7 @@ function EmailScreen({
           type="button"
           className="btn btn-primary btn-large"
           onClick={send}
-          disabled={sending || !email.trim()}
+          disabled={sending || !isValid}
         >
           {sending ? 'sending…' : 'send code'}
         </button>
@@ -371,7 +428,15 @@ function CodeScreen({
       await db.auth.signInWithMagicCode({ email, code: trimmed })
       // On success, db.useAuth() upstream flips and the gate re-renders.
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'wrong code, try again')
+      const raw = e instanceof Error ? e.message : 'wrong code, try again'
+      const lower = raw.toLowerCase()
+      // The API returns generic "record not found" / "invalid" messages
+      // here — surface a clearer copy to the user.
+      const friendly =
+        lower.includes('record not found') || lower.includes('invalid')
+          ? 'wrong code — double-check your inbox or resend below.'
+          : friendlyAuthError(raw)
+      setError(friendly)
       setVerifying(false)
     }
   }
@@ -381,7 +446,9 @@ function CodeScreen({
     try {
       await db.auth.sendMagicCode({ email })
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'failed to resend')
+      setError(
+        friendlyAuthError(e instanceof Error ? e.message : 'failed to resend'),
+      )
     }
   }
 
