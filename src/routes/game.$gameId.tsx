@@ -1151,17 +1151,6 @@ function SubmissionField({
               minWidth: 0,
             }}
           />
-          <span
-            aria-hidden
-            style={{
-              display: 'inline-block',
-              width: 3,
-              height: 36,
-              background: 'var(--pink-400)',
-              marginLeft: 4,
-              animation: 'pulseRing 0s', // keep static
-            }}
-          />
         </div>
         <button
           ref={buttonRef}
