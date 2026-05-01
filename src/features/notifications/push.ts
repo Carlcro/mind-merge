@@ -137,6 +137,27 @@ export async function subscribeToPush(userId: string): Promise<{
   return { ok: true }
 }
 
+// Re-points the existing push subscription row at the given user. Called when
+// the active user changes (sign-out/sign-in, dev-mode picker) — the row id is
+// per-browser, so without this the row keeps pointing at the previous user
+// and notifications meant for them keep arriving on this device.
+export async function relinkSubscriptionToUser(userId: string): Promise<void> {
+  if (typeof window === 'undefined') return
+  const rowId = window.localStorage.getItem(ROW_ID_KEY)
+  if (!rowId) return
+  if (typeof Notification === 'undefined') return
+  if (Notification.permission !== 'granted') return
+  try {
+    await db.transact(
+      db.tx.pushSubscriptions[rowId].link({ user: userId }),
+    )
+  } catch (e) {
+    if (typeof console !== 'undefined') {
+      console.warn('mind-merge: relink push subscription failed', e)
+    }
+  }
+}
+
 export async function unsubscribeFromPush(): Promise<void> {
   if (typeof window === 'undefined') return
 

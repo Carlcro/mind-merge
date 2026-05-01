@@ -3,6 +3,7 @@ import {
   detectSupport,
   getPermissionState,
   hasLocalSubscriptionRecord,
+  relinkSubscriptionToUser,
   subscribeToPush,
   unsubscribeFromPush,
 } from './push'
@@ -58,6 +59,13 @@ export function NotificationsBell() {
       cancelled = true
     }
   }, [])
+
+  // When the signed-in user changes, point the browser's push row at the new
+  // user so the previous user's notifications stop landing here.
+  useEffect(() => {
+    if (!userId) return
+    void relinkSubscriptionToUser(userId)
+  }, [userId])
 
   if (state.kind === 'hidden' || !userId) return null
 
