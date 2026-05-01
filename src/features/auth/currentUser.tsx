@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { id } from '@instantdb/react'
 import { db } from '../../lib/instant'
-import { Avatar, toneFromName } from '../../components/primitives'
+import { Avatar, avatarPropsFor } from '../../components/primitives'
 import { AUTH_MODE } from './authMode'
 
 const STORAGE_KEY = 'mindMerge.currentUserId'
@@ -137,7 +137,7 @@ export function UserPickerChip() {
         }}
       >
         {user ? (
-          <Avatar name={user.displayName} tone={toneFromName(user.displayName)} size={26} />
+          <Avatar {...avatarPropsFor(user)} size={26} />
         ) : (
           <span
             style={{
@@ -199,11 +199,7 @@ function SignedInPanel({ onClose }: { onClose: () => void }) {
       <div className="eyebrow" style={{ marginBottom: 8 }}>signed in as</div>
       {profile && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-          <Avatar
-            name={profile.displayName}
-            tone={toneFromName(profile.displayName)}
-            size={32}
-          />
+          <Avatar {...avatarPropsFor(profile)} size={32} />
           <div style={{ minWidth: 0 }}>
             <div style={{ fontWeight: 800, fontSize: 14 }}>{profile.displayName}</div>
             <div
@@ -294,7 +290,7 @@ function PickerPanel({ onClose }: { onClose: () => void }) {
               textAlign: 'left',
             }}
           >
-            <Avatar name={u.displayName} tone={toneFromName(u.displayName)} size={28} />
+            <Avatar {...avatarPropsFor(u)} size={28} />
             <span style={{ fontWeight: 700, fontSize: 14 }}>{u.displayName}</span>
             {u.id === currentId && (
               <span style={{ marginLeft: 'auto', fontSize: 12, color: 'var(--pink-300)' }}>•</span>

@@ -11,7 +11,7 @@ import {
   Avatar,
   Halves,
   Word,
-  toneFromName,
+  avatarPropsFor,
 } from '../components/primitives'
 import {
   acceptFriendRequest,
@@ -53,32 +53,65 @@ function Header({ user }: { user: { displayName: string } | null }) {
       }}
     >
       <div>
-        <div className="display" style={{ fontSize: 32, marginTop: 2 }}>
-          hi{' '}
-          {user ? (
-            <span
-              className="display-italic"
-              style={{
-                color: 'var(--pink-400)',
-                fontSize: 42,
-                display: 'inline-block',
-                transform: 'rotate(-4deg)',
-                marginLeft: 6,
-              }}
-            >
-              {user.displayName.toLowerCase()}!
-            </span>
-          ) : (
+        {user ? (
+          // Tap your own greeting to open the profile — discoverable
+          // entry point for stats, name editing, push, sign-out.
+          <Link
+            to="/me"
+            aria-label="view your profile"
+            style={{ textDecoration: 'none', color: 'inherit' }}
+          >
+            <div className="display" style={{ fontSize: 32, marginTop: 2 }}>
+              hi{' '}
+              <span
+                className="display-italic"
+                style={{
+                  color: 'var(--pink-400)',
+                  fontSize: 42,
+                  display: 'inline-block',
+                  transform: 'rotate(-4deg)',
+                  marginLeft: 6,
+                }}
+              >
+                {user.displayName.toLowerCase()}!
+              </span>
+            </div>
+          </Link>
+        ) : (
+          <div className="display" style={{ fontSize: 32, marginTop: 2 }}>
+            hi{' '}
             <span
               className="display-italic"
               style={{ color: 'var(--lilac-400)', fontSize: 42, marginLeft: 6 }}
             >
               there.
             </span>
-          )}
-        </div>
+          </div>
+        )}
       </div>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <Link
+          to="/how-to-play"
+          aria-label="how to play"
+          title="how to play"
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: 32,
+            height: 32,
+            borderRadius: '50%',
+            border: '1.5px solid var(--line)',
+            background: 'rgba(255,255,255,0.05)',
+            color: 'var(--text-dim)',
+            fontFamily: 'var(--hand)',
+            fontSize: 22,
+            lineHeight: 1,
+            textDecoration: 'none',
+          }}
+        >
+          ?
+        </Link>
         <NotificationsBell />
         <UserPickerChip />
       </div>
@@ -137,13 +170,20 @@ function NoUser() {
   )
 }
 
+type LobbyPlayer = {
+  id: string
+  displayName: string
+  emoji?: string | null
+  avatarTone?: string | null
+}
+
 type LobbyGame = {
   id: string
   status: string
   winningWord?: string | null
   updatedAt?: number
-  player1: { id: string; displayName: string } | null
-  player2: { id: string; displayName: string } | null
+  player1: LobbyPlayer | null
+  player2: LobbyPlayer | null
   rounds: Array<{
     id: string
     roundNumber: number
@@ -247,9 +287,25 @@ function LobbyForUser({
               color: 'var(--text-dim)',
               fontSize: 13,
               marginBottom: 18,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              gap: 8,
             }}
           >
-            no active games — start one below.
+            <div>no active games — start one below.</div>
+            <Link
+              to="/how-to-play"
+              style={{
+                fontFamily: 'var(--hand)',
+                fontSize: 20,
+                color: 'var(--pink-300)',
+                textDecoration: 'none',
+                lineHeight: 1,
+              }}
+            >
+              new here? how to play →
+            </Link>
           </div>
         )}
 
@@ -367,7 +423,11 @@ function ActiveGameSticker({
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <Avatar name={opponentName} tone={toneFromName(opponentName)} />
+              {opponent ? (
+                <Avatar {...avatarPropsFor(opponent)} />
+              ) : (
+                <Avatar name={opponentName} />
+              )}
               <div>
                 <div
                   style={{
@@ -444,7 +504,14 @@ function ActiveGameSticker({
           boxShadow: '3px 3px 0 var(--lilac-400)',
         }}
       >
-        <Avatar name={opponentName} tone="lilac" size={36} />
+        {/* Tone is fixed lilac here as the "their turn" visual cue —
+            don't honor the user's chosen tone, only their emoji. */}
+        <Avatar
+          name={opponentName}
+          tone="lilac"
+          size={36}
+          emoji={opponent?.emoji ?? undefined}
+        />
         <div style={{ flex: 1 }}>
           <div style={{ fontWeight: 800, fontSize: 14 }}>{opponentName}</div>
           <div
@@ -527,7 +594,7 @@ function FriendsRow({
               flexShrink: 0,
             }}
           >
-            <Avatar name={u.displayName} tone={toneFromName(u.displayName)} size={50} />
+            <Avatar {...avatarPropsFor(u)} size={50} />
             <div
               style={{
                 fontSize: 12,
@@ -588,7 +655,8 @@ function IncomingRequestRow({ request }: { request: IncomingRequest }) {
       setBusy(false)
     }
   }
-  const name = request.fromUser.displayName
+  const fromUser = request.fromUser
+  const name = fromUser.displayName
   return (
     <div
       className="surf"
@@ -599,7 +667,7 @@ function IncomingRequestRow({ request }: { request: IncomingRequest }) {
         gap: 12,
       }}
     >
-      <Avatar name={name} tone={toneFromName(name)} size={40} />
+      <Avatar {...avatarPropsFor(fromUser)} size={40} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontWeight: 800, fontSize: 14 }}>{name}</div>
         <div
@@ -655,6 +723,8 @@ function AddFriendPanel({
     const all = (data?.users ?? []) as Array<{
       id: string
       displayName: string
+      emoji?: string | null
+      avatarTone?: string | null
       $user?: { email?: string } | null
     }>
     const q = query.trim().toLowerCase()
@@ -780,11 +850,7 @@ function AddFriendPanel({
                   opacity: busyId && !sending ? 0.5 : 1,
                 }}
               >
-                <Avatar
-                  name={u.displayName}
-                  tone={toneFromName(u.displayName)}
-                  size={42}
-                />
+                <Avatar {...avatarPropsFor(u)} size={42} />
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontWeight: 800, fontSize: 16 }}>
                     {u.displayName}
@@ -983,11 +1049,7 @@ function NewGamePanel({
                     color: 'inherit',
                   }}
                 >
-                  <Avatar
-                    name={u.displayName}
-                    tone={toneFromName(u.displayName)}
-                    size={42}
-                  />
+                  <Avatar {...avatarPropsFor(u)} size={42} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontWeight: 800, fontSize: 16 }}>
                       {u.displayName}
@@ -1046,7 +1108,6 @@ function WonRow({
   const isP1 = game.player1?.id === currentUserId
   const opponent = isP1 ? game.player2 : game.player1
   const name = opponent?.displayName ?? 'unknown'
-  const tone = toneFromName(name)
   const rounds = game.rounds?.length ?? 0
   return (
     <Link
@@ -1063,7 +1124,11 @@ function WonRow({
           borderTop: index === 0 ? 'none' : '1px solid var(--line)',
         }}
       >
-        <Avatar name={name} tone={tone} size={40} />
+        {opponent ? (
+          <Avatar {...avatarPropsFor(opponent)} size={40} />
+        ) : (
+          <Avatar name={name} size={40} />
+        )}
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
             <span style={{ fontWeight: 800, fontSize: 15 }}>{name}</span>
@@ -1113,7 +1178,6 @@ function EndedRow({
   const isP1 = game.player1?.id === currentUserId
   const opponent = isP1 ? game.player2 : game.player1
   const name = opponent?.displayName ?? 'unknown'
-  const tone = toneFromName(name)
   const rounds = game.rounds?.length ?? 0
   return (
     <Link
@@ -1131,7 +1195,11 @@ function EndedRow({
           opacity: 0.7,
         }}
       >
-        <Avatar name={name} tone={tone} size={40} />
+        {opponent ? (
+          <Avatar {...avatarPropsFor(opponent)} size={40} />
+        ) : (
+          <Avatar name={name} size={40} />
+        )}
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
             <span style={{ fontWeight: 800, fontSize: 15 }}>{name}</span>

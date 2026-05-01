@@ -227,10 +227,36 @@ export function PageBackdrop() {
   )
 }
 
-// ─── Avatar: initials chip ──────────────────────────────────────────────
-type AvTone = 'pink' | 'lilac' | 'cream' | 'dark'
-type AvatarProps = { name: string; tone?: AvTone; size?: number }
-export function Avatar({ name, tone = 'dark', size = 40 }: AvatarProps) {
+// ─── Avatar: emoji-or-initials chip ─────────────────────────────────────
+export type AvTone = 'pink' | 'lilac' | 'cream' | 'dark'
+type AvatarProps = {
+  name: string
+  tone?: AvTone
+  size?: number
+  // Optional sticker emoji. When set, the chip shows the emoji centered;
+  // when omitted, falls back to initials. Single grapheme expected.
+  emoji?: string | null
+}
+export function Avatar({ name, tone = 'dark', size = 40, emoji }: AvatarProps) {
+  if (emoji) {
+    return (
+      <span
+        className={`av ${tone}`}
+        style={{
+          width: size,
+          height: size,
+          // Emoji glyphs include built-in padding, so they look right
+          // around 60% of the chip — bigger than the 0.36 we use for
+          // initials.
+          fontSize: size * 0.6,
+          lineHeight: 1,
+          letterSpacing: 0,
+        }}
+      >
+        {emoji}
+      </span>
+    )
+  }
   const initials = name
     .split(' ')
     .map((s) => s[0])
@@ -255,6 +281,38 @@ export function toneFromName(name: string): AvTone {
   for (let i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) >>> 0
   return tones[h % tones.length]!
 }
+
+const VALID_TONES: ReadonlySet<string> = new Set([
+  'pink',
+  'lilac',
+  'cream',
+  'dark',
+])
+
+// Build Avatar props from any user-shaped object. Honors a stored
+// `avatarTone` when set (and valid), otherwise falls back to the name-hash
+// so untouched users still get a stable color.
+export function avatarPropsFor(u: {
+  displayName: string
+  emoji?: string | null
+  avatarTone?: string | null
+}): { name: string; tone: AvTone; emoji?: string | null } {
+  const tone =
+    u.avatarTone && VALID_TONES.has(u.avatarTone)
+      ? (u.avatarTone as AvTone)
+      : toneFromName(u.displayName)
+  return { name: u.displayName, tone, emoji: u.emoji ?? undefined }
+}
+
+// The user-facing pickable set. Used by the profile page picker; kept here
+// so renderers and editors agree on what's allowed.
+export const PICKABLE_TONES: ReadonlyArray<AvTone> = ['pink', 'lilac', 'cream']
+export const PICKABLE_EMOJIS: ReadonlyArray<string> = [
+  '🦊', '🐰', '🐸', '🐻',
+  '🐙', '🐳', '🦋', '🐝',
+  '🐣', '🌸', '🍄', '🍓',
+  '🥐', '🌙', '⭐', '🌵',
+]
 
 // ─── Word: cartoon hand-painted text ────────────────────────────────────
 type WordProps = {

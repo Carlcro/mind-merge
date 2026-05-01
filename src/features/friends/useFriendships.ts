@@ -2,7 +2,12 @@ import { useMemo } from 'react'
 import { id } from '@instantdb/react'
 import { db } from '../../lib/instant'
 
-export type FriendUser = { id: string; displayName: string }
+export type FriendUser = {
+  id: string
+  displayName: string
+  emoji?: string | null
+  avatarTone?: string | null
+}
 
 export type IncomingRequest = {
   friendshipId: string

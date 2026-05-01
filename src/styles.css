@@ -567,27 +567,16 @@ body {
   will-change: transform;
 }
 
-/* ─── Your-turn card glow ──────────────────────────────────
-   Soft pink halo via box-shadow — same technique as .btn-primary, which
-   doesn't get clipped by overflow ancestors the way filter:blur does. */
-
 .your-turn-card {
   transform: rotate(-1deg);
-  box-shadow:
-    4px 4px 0 var(--navy-900),
-    0 6px 20px -2px rgba(241, 197, 203, 0.5);
 }
 .your-turn-card:hover {
   transform: rotate(1.2deg) translateY(-5px);
-  box-shadow:
-    8px 9px 0 var(--navy-900),
-    0 12px 28px -4px var(--pink-500);
+  box-shadow: 8px 9px 0 var(--navy-900);
 }
 .your-turn-card:active {
   transform: rotate(-0.5deg) translateY(2px);
-  box-shadow:
-    2px 2px 0 var(--navy-900),
-    0 4px 14px -2px rgba(241, 197, 203, 0.45);
+  box-shadow: 2px 2px 0 var(--navy-900);
   transition-duration: 90ms;
 }
 

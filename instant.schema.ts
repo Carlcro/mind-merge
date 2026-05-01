@@ -12,6 +12,11 @@ const _schema = i.schema({
     users: i.entity({
       displayName: i.string(),
       createdAt: i.number().indexed(),
+      // Avatar customization. Both optional so legacy rows still render
+      // (Avatar falls back to initials + name-hashed tone). `avatarTone` is
+      // a string of the AvTone union — validated client-side.
+      emoji: i.string().optional(),
+      avatarTone: i.string().optional(),
     }),
 
     games: i.entity({

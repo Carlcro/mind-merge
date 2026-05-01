@@ -29,6 +29,26 @@ export const Route = createFileRoute('/game/$gameId')({ component: GameView })
 
 const norm = (s: string) => s.trim().toLowerCase()
 
+// Treat trivially-close words as a match: cat/cats, box/boxes, city/cities,
+// house/houses. We only unify by stripping a plural suffix from the longer
+// word — edit distance would also merge unrelated pairs like cat/bat.
+const wordsMatch = (a: string, b: string): boolean => {
+  const na = norm(a)
+  const nb = norm(b)
+  if (na === nb) return true
+  const [shorter, longer] = na.length < nb.length ? [na, nb] : [nb, na]
+  if (shorter.length < 2 || longer.length - shorter.length > 2) return false
+  if (longer.endsWith('s') && longer.slice(0, -1) === shorter) return true
+  if (longer.endsWith('es') && longer.slice(0, -2) === shorter) return true
+  if (
+    longer.endsWith('ies') &&
+    shorter.endsWith('y') &&
+    longer.slice(0, -3) === shorter.slice(0, -1)
+  )
+    return true
+  return false
+}
+
 // localStorage cache so a player can see their own pre-reveal word in the UI
 // (the DB hides it from everyone until both submit). When auth lands and field
 // rules can compare auth.id to the player slot, this cache can be deleted.
@@ -67,12 +87,19 @@ type Round = {
   reactions?: ReactionData[]
 }
 
+type GamePlayer = {
+  id: string
+  displayName: string
+  emoji?: string | null
+  avatarTone?: string | null
+}
+
 type Game = {
   id: string
   status: string
   winningWord?: string | null
-  player1: { id: string; displayName: string }
-  player2: { id: string; displayName: string }
+  player1: GamePlayer
+  player2: GamePlayer
 }
 
 function GameView() {
@@ -211,8 +238,18 @@ function GameBody({ gameId, userId }: { gameId: string; userId: string }) {
     id: game.id,
     status: game.status,
     winningWord: game.winningWord ?? null,
-    player1: { id: player1.id, displayName: player1.displayName },
-    player2: { id: player2.id, displayName: player2.displayName },
+    player1: {
+      id: player1.id,
+      displayName: player1.displayName,
+      emoji: player1.emoji ?? null,
+      avatarTone: player1.avatarTone ?? null,
+    },
+    player2: {
+      id: player2.id,
+      displayName: player2.displayName,
+      emoji: player2.emoji ?? null,
+      avatarTone: player2.avatarTone ?? null,
+    },
   }
 
   return (
@@ -451,8 +488,8 @@ function FirstWordScreen({
 }: {
   game: Game
   round: Round
-  me: { id: string; displayName: string }
-  opponent: { id: string; displayName: string }
+  me: GamePlayer
+  opponent: GamePlayer
   userId: string
   isPlayer1: boolean
 }) {
@@ -488,14 +525,27 @@ function FirstWordScreen({
           margin: '12px 0 4px',
         }}
       >
-        <Avatar name={opponent.displayName} tone="lilac" size={40} />
+        {/* Tones are slot-based here (lilac=opponent, pink=you) — they
+            visually mark "who is who", so we don't honor the user's chosen
+            tone. Their emoji still rides along. */}
+        <Avatar
+          name={opponent.displayName}
+          tone="lilac"
+          size={40}
+          emoji={opponent.emoji ?? undefined}
+        />
         <span
           className="display-italic"
           style={{ fontSize: 22, color: 'var(--text-dim)' }}
         >
           ×
         </span>
-        <Avatar name={me.displayName} tone="pink" size={40} />
+        <Avatar
+          name={me.displayName}
+          tone="pink"
+          size={40}
+          emoji={me.emoji ?? undefined}
+        />
       </div>
       <div style={{ textAlign: 'center' }}>
         <div className="eyebrow">
@@ -575,8 +625,8 @@ function ActiveRoundScreen({
   previousRound: Round | null
   anchors: { a: string; b: string } | null
   history: Round[]
-  me: { id: string; displayName: string }
-  opponent: { id: string; displayName: string }
+  me: GamePlayer
+  opponent: GamePlayer
   userId: string
   isPlayer1: boolean
   onReact: (emoji: string) => void
@@ -608,7 +658,12 @@ function ActiveRoundScreen({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <Avatar name={opponent.displayName} tone="lilac" size={26} />
+          <Avatar
+            name={opponent.displayName}
+            tone="lilac"
+            size={26}
+            emoji={opponent.emoji ?? undefined}
+          />
           <span style={{ fontSize: 14, fontWeight: 700 }}>
             {opponent.displayName.toLowerCase()} × you
           </span>
@@ -944,8 +999,8 @@ function SubmissionField({
   round: Round
   userId: string
   isPlayer1: boolean
-  me: { id: string; displayName: string }
-  opponent: { id: string; displayName: string }
+  me: GamePlayer
+  opponent: GamePlayer
   large?: boolean
   waitingLabel?: string | null
 }) {
@@ -956,6 +1011,12 @@ function SubmissionField({
 
   const [draft, setDraft] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const setDraftFormatted = (value: string) =>
+    setDraft(
+      value.length === 0
+        ? value
+        : value.charAt(0).toUpperCase() + value.slice(1).toLowerCase(),
+    )
   const [localWord, setLocalWord] = useState(() =>
     readLocalWord(gameId, round.roundNumber, userId),
   )
@@ -1070,7 +1131,7 @@ function SubmissionField({
         >
           <input
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => setDraftFormatted(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') submit()
             }}
@@ -1203,7 +1264,7 @@ function RevealView({
   isPlayer1,
 }: {
   round: Round
-  opponent: { id: string; displayName: string }
+  opponent: GamePlayer
   isPlayer1: boolean
 }) {
   const meWord = isPlayer1 ? round.player1Word ?? '' : round.player2Word ?? ''
@@ -1406,7 +1467,7 @@ function PathView({
             const merged =
               !!r.player1Word &&
               !!r.player2Word &&
-              norm(r.player1Word) === norm(r.player2Word)
+              wordsMatch(r.player1Word, r.player2Word)
             return (
               <div
                 key={r.id}
@@ -1531,8 +1592,8 @@ function useResolution({
   game: Game
   rounds: Round[]
   isLeader: boolean
-  me: { id: string; displayName: string }
-  opponent: { id: string; displayName: string }
+  me: GamePlayer
+  opponent: GamePlayer
 }) {
   // Rounds we've already kicked off resolution for, so re-runs of the effect
   // (caused by `rounds` updates during the held window) don't enqueue extras.
@@ -1563,7 +1624,7 @@ function useResolution({
 
     const w1 = ready.player1Word!
     const w2 = ready.player2Word!
-    const matched = norm(w1) === norm(w2)
+    const matched = wordsMatch(w1, w2)
 
     processedRef.current.add(ready.id)
 
