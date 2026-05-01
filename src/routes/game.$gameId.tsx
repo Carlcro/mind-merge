@@ -199,12 +199,7 @@ function GameBody({ gameId, userId }: { gameId: string; userId: string }) {
   if (!isPlayer1 && !isPlayer2) {
     return (
       <CenterMessage>
-        <span className="eyebrow" style={{ marginBottom: 10 }}>
-          you're not in this game
-        </span>
-        <span style={{ fontSize: 14, color: 'var(--text-dim)' }}>
-          switch to {player1.displayName} or {player2.displayName} up there ↗
-        </span>
+        <span className="eyebrow">game not found</span>
       </CenterMessage>
     )
   }
