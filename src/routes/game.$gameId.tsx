@@ -700,14 +700,12 @@ function ActiveRoundScreen({
         }}
       >
         {olderHistory.length > 0 && (
-          <div className="scroll-y">
-            <PathHistory
-              rows={olderHistory}
-              isPlayer1={isPlayer1}
-              userId={userId}
-              onReact={onReact}
-            />
-          </div>
+          <PathHistory
+            rows={olderHistory}
+            isPlayer1={isPlayer1}
+            userId={userId}
+            onReact={onReact}
+          />
         )}
 
         <div
@@ -869,10 +867,8 @@ function PathHistory({
       </div>
       <div
         ref={listRef}
+        className="scroll-y"
         style={{
-          flex: 1,
-          minHeight: 0,
-          overflowY: 'auto',
           display: 'flex',
           flexDirection: 'column',
           gap: 10,

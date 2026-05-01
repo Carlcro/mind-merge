@@ -47,6 +47,15 @@ html, body, #app {
   height: 100%;
 }
 
+html {
+  /* Belt-and-suspenders alongside body's overflow:hidden — some Android
+     Chrome builds let a focused-input scrollIntoView nudge the html box
+     even when body is non-scrollable, which surfaces a whole-page
+     scrollbar on small viewports. Locking html too keeps the PWA feel
+     intact on Pixel-class devices. */
+  overflow: hidden;
+}
+
 body {
   margin: 0;
   background: var(--bg);
