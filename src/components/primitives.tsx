@@ -10,106 +10,53 @@ type HalvesProps = {
   label?: string
 }
 
-// Cartoon brain hemispheres, drawn to match public/cartoon-brain.png.
-// Each path traces the outer perimeter clockwise from top-of-seam to
-// bottom-of-seam. The seam (x=50) is the meeting line between halves; the
-// silhouette is intentionally chubby and rolling — small subtle bumps along
-// the top, one big main side bulge, and a softer, slightly-narrower bottom.
-const LEFT_PATH =
-  'M50 4 ' +
-  'C49 0 42 0 38 4 ' +       // 1. subtle top bump near seam
-  'C32 -1 24 -1 20 6 ' +     // 2. subtle top bump (further out)
-  'C12 0 0 14 4 26 ' +       // 3. smooth transition to top-left corner
-  'C-10 32 -10 56 2 62 ' +   // 4. main left-side bulge (widest)
-  'C-4 74 6 90 16 92 ' +     // 5. lower-side + bottom-corner lobe
-  'C22 102 42 104 50 100 ' + // 6. bottom (corner + near-seam combined)
-  'Z'
-const RIGHT_PATH =
-  'M50 4 ' +
-  'C51 0 58 0 62 4 ' +
-  'C68 -1 76 -1 80 6 ' +
-  'C88 0 100 14 96 26 ' +
-  'C110 32 110 56 98 62 ' +
-  'C104 74 94 90 84 92 ' +
-  'C78 102 58 104 50 100 ' +
-  'Z'
-
 // Single brain half — used directly by the splash intro for independent
 // animation of each side, and composed twice by <Halves /> for the
-// merge-progress display.
+// merge-progress display. The right half re-uses the same source asset as
+// the left, mirrored horizontally.
+//
+// The seam in /left-side.png and /right-side.png sits at ~0.7 of the image
+// width (with transparent padding on the seam side). Shifting the image
+// inward by 0.2*width lands the seam at the box's horizontal center, so
+// consumers can stack both halves at the same anchor and the seams meet.
+const SEAM_SHIFT = 0.07
+
 export function BrainHalf({
   side,
   width,
   height,
-  groove = 0,
   className,
   style,
 }: {
   side: 'left' | 'right'
   width: number
   height: number
-  groove?: number
   className?: string
   style?: CSSProperties
 }) {
-  const path = side === 'left' ? LEFT_PATH : RIGHT_PATH
-  const fill = side === 'left' ? 'var(--lilac-400)' : 'var(--pink-400)'
+  const src = side === 'left' ? '/left-side.png' : '/right-side.png'
+  const shift = width * SEAM_SHIFT
+  const transform =
+    side === 'left'
+      ? `translateX(${-shift}px)`
+      : `scaleX(-1) translateX(${-shift}px)`
   return (
-    <svg
+    <img
+      src={src}
+      alt=""
+      aria-hidden
+      draggable={false}
       width={width}
       height={height}
-      viewBox="0 0 100 108"
       className={className}
-      style={{ display: 'block', overflow: 'visible', ...style }}
-      aria-hidden
-    >
-      <path
-        d={path}
-        fill={fill}
-        stroke="var(--navy-900)"
-        strokeWidth="3.2"
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
-      <g
-        stroke="var(--navy-900)"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        fill="none"
-        opacity="0.78"
-      >
-        {side === 'left' ? (
-          <>
-            <path d="M22 14 C14 16 14 24 22 26" />
-            <path d="M14 32 C4 35 4 44 14 46" />
-            <path d="M14 50 C4 53 4 60 14 62" />
-            <path d="M18 70 C10 72 10 80 18 82" />
-            <path d="M38 24 C44 26 44 32 38 34" />
-            <path d="M40 50 C46 52 46 58 40 60" />
-          </>
-        ) : (
-          <>
-            <path d="M78 14 C86 16 86 24 78 26" />
-            <path d="M86 32 C96 35 96 44 86 46" />
-            <path d="M86 50 C96 53 96 60 86 62" />
-            <path d="M82 70 C90 72 90 80 82 82" />
-            <path d="M62 24 C56 26 56 32 62 34" />
-            <path d="M60 50 C54 52 54 58 60 60" />
-          </>
-        )}
-      </g>
-      {side === 'right' && groove > 0 && (
-        <path
-          d="M50 5 C49 22 51 42 50 60 C49 78 51 90 50 100"
-          stroke="var(--navy-900)"
-          strokeWidth="2"
-          strokeLinecap="round"
-          fill="none"
-          opacity={groove}
-        />
-      )}
-    </svg>
+      style={{
+        display: 'block',
+        width,
+        height,
+        ...style,
+        transform,
+      }}
+    />
   )
 }
 
@@ -121,9 +68,14 @@ export function Halves({ size = 120, state, progress, label }: HalvesProps) {
   if (typeof progress === 'number') t = Math.max(0, Math.min(1, progress))
   else t = state === 'merged' ? 1 : state === 'close' ? 0.7 : 0
   const maxTx = brainW * 0.32
-  const tx = maxTx * (1 - t)
+  // The seam in the source PNG sits at ~0.7 of image width. BrainHalf pulls
+  // it inward by SEAM_SHIFT; whatever's left over (0.2 − SEAM_SHIFT) is the
+  // residual gap between the seam and the slot center. At t=1 we push each
+  // slot outward by that residual so the two seams meet cleanly at center
+  // instead of crossing past each other.
+  const seamResidual = brainW * Math.max(0, 0.19 - SEAM_SHIFT)
+  const tx = maxTx * (1 - t) + seamResidual * t
   const containerW = brainW + maxTx * 2
-  const grooveOpacity = Math.max(0, (t - 0.85) / 0.15) * 0.5
 
   const slot: CSSProperties = {
     position: 'absolute',
@@ -148,7 +100,7 @@ export function Halves({ size = 120, state, progress, label }: HalvesProps) {
         <BrainHalf side="left" width={brainW} height={brainH} />
       </div>
       <div style={{ ...slot, transform: `translate3d(${tx}px, 0, 0)` }}>
-        <BrainHalf side="right" width={brainW} height={brainH} groove={grooveOpacity} />
+        <BrainHalf side="right" width={brainW} height={brainH} />
       </div>
       {label && (
         <div
