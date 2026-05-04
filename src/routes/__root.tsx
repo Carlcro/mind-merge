@@ -15,10 +15,11 @@ export const Route = createRootRoute({
         content:
           'width=device-width, initial-scale=1, viewport-fit=cover',
       },
-      { title: 'Mind Merge' },
+      { title: 'Mind Merge — a word game you guess together with a friend' },
       {
         name: 'description',
-        content: 'Two minds. One word. A real-time word-convergence game.',
+        content:
+          'you and a friend each pick a word in private. flip them, then drift toward the middle round by round — until you both write the same word.',
       },
       { name: 'theme-color', content: '#141833' },
       { name: 'apple-mobile-web-app-capable', content: 'yes' },
@@ -28,10 +29,14 @@ export const Route = createRootRoute({
         content: 'black-translucent',
       },
       { name: 'mobile-web-app-capable', content: 'yes' },
-      { property: 'og:title', content: 'Mind Merge' },
+      {
+        property: 'og:title',
+        content: 'Mind Merge — a word game you guess together with a friend',
+      },
       {
         property: 'og:description',
-        content: 'Two minds. One word. A real-time word-convergence game.',
+        content:
+          'you and a friend each pick a word in private. flip them, then drift toward the middle round by round — until you both write the same word.',
       },
       { property: 'og:type', content: 'website' },
       { property: 'og:site_name', content: 'Mind Merge' },
@@ -45,10 +50,14 @@ export const Route = createRootRoute({
           'Mind Merge — two halves of a brain merging in a starry night sky',
       },
       { name: 'twitter:card', content: 'summary_large_image' },
-      { name: 'twitter:title', content: 'Mind Merge' },
+      {
+        name: 'twitter:title',
+        content: 'Mind Merge — a word game you guess together with a friend',
+      },
       {
         name: 'twitter:description',
-        content: 'Two minds. One word. A real-time word-convergence game.',
+        content:
+          'you and a friend each pick a word in private. flip them, then drift toward the middle round by round — until you both write the same word.',
       },
       { name: 'twitter:image', content: 'https://mind-merge.com/og-image.png' },
       {
