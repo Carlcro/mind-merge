@@ -21,6 +21,7 @@ import {
   type FriendUser,
   type IncomingRequest,
 } from '../features/friends/useFriendships'
+import { useGameResolution } from '../features/game/resolver'
 
 export const Route = createFileRoute('/')({ component: Lobby })
 
@@ -402,6 +403,18 @@ function ActiveGameSticker({
   const round = currentRound(game)
   const yourTurn = isYourTurn(game, userId)
   const anchors = previousAnchors(game)
+
+  // Keep games progressing while the leader sits in the lobby. Without this,
+  // a leader who submits and goes home stays stuck on "their turn" until they
+  // open the game — because the round-resolver only ran inside GameView.
+  useGameResolution({
+    gameId: game.id,
+    status: game.status,
+    player1Id: game.player1?.id ?? '',
+    player2Id: game.player2?.id ?? '',
+    rounds: game.rounds ?? [],
+    userId,
+  })
 
   if (yourTurn) {
     return (

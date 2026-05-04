@@ -44,23 +44,14 @@ self.addEventListener('push', (event) => {
 
   event.waitUntil(
     (async () => {
-      // If the app is already open and focused on the same page, skip the
-      // notification — the in-app UI is already showing what happened.
+      // Notifications are for getting the user back to the app — if any Mind
+      // Merge window is already focused, the live UI is doing that job and
+      // an OS-level ping would just be noise.
       const all = await self.clients.matchAll({
         type: 'window',
         includeUncontrolled: true,
       })
-      const targetUrl = options.data.url
-      const focusedOnTarget = all.some((c) => {
-        if (!c.focused) return false
-        try {
-          const u = new URL(c.url)
-          return u.pathname === targetUrl || u.pathname + u.search === targetUrl
-        } catch {
-          return false
-        }
-      })
-      if (focusedOnTarget) return
+      if (all.some((c) => c.focused)) return
       await self.registration.showNotification(title, options)
     })(),
   )

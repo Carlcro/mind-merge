@@ -1,5 +1,4 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
-import { id } from '@instantdb/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { db } from '../lib/instant'
 import { UserPickerChip, useCurrentUserId } from '../features/auth/currentUser'
@@ -24,30 +23,9 @@ import {
   notifyPartnerWin,
   notifyPartnerYourTurn,
 } from '../features/notifications/triggers'
+import { useGameResolution, wordsMatch } from '../features/game/resolver'
 
 export const Route = createFileRoute('/game/$gameId')({ component: GameView })
-
-const norm = (s: string) => s.trim().toLowerCase()
-
-// Treat trivially-close words as a match: cat/cats, box/boxes, city/cities,
-// house/houses. We only unify by stripping a plural suffix from the longer
-// word — edit distance would also merge unrelated pairs like cat/bat.
-const wordsMatch = (a: string, b: string): boolean => {
-  const na = norm(a)
-  const nb = norm(b)
-  if (na === nb) return true
-  const [shorter, longer] = na.length < nb.length ? [na, nb] : [nb, na]
-  if (shorter.length < 2 || longer.length - shorter.length > 2) return false
-  if (longer.endsWith('s') && longer.slice(0, -1) === shorter) return true
-  if (longer.endsWith('es') && longer.slice(0, -2) === shorter) return true
-  if (
-    longer.endsWith('ies') &&
-    shorter.endsWith('y') &&
-    longer.slice(0, -3) === shorter.slice(0, -1)
-  )
-    return true
-  return false
-}
 
 // localStorage cache so a player can see their own pre-reveal word in the UI
 // (the DB hides it from everyone until both submit). When auth lands and field
@@ -306,13 +284,14 @@ function GameInner({
     return null
   }, [previousRound])
 
-  // Resolution: when current round flips to complete, exactly one client (the
-  // "leader") computes win or creates the next round. Leader = player whose
-  // userId sorts lower — deterministic across both clients with no coordination.
-  const leaderId =
-    game.player1.id < game.player2.id ? game.player1.id : game.player2.id
-  const isLeader = userId === leaderId
-  useResolution({ game, rounds, isLeader, me, opponent })
+  useGameResolution({
+    gameId: game.id,
+    status: game.status,
+    player1Id: game.player1.id,
+    player2Id: game.player2.id,
+    rounds,
+    userId,
+  })
 
   // Notification fired when the current user adds a reaction. The recipient
   // is always the other player in this game.
@@ -1048,15 +1027,51 @@ function SubmissionField({
       await db.transact(db.tx.games[gameId].update({ updatedAt: Date.now() }))
       setDraft('')
 
-      // Notify the partner only when we're the first to submit. If the partner
-      // already submitted before us, the round is about to resolve — the
-      // resolution path will send the win/almost notification instead.
+      // Notifications follow the action: whoever submits notifies the other
+      // player. First submitter → "your turn". Second submitter → "almost" or
+      // "win" (we know the outcome because both words exist now). Doing it
+      // here, instead of from the leader's resolver, ensures the WAITING
+      // player always gets the ping — the resolver targeted the leader's
+      // opponent, which silently dropped notifications when the leader
+      // happened to submit first.
       if (!themSubmittedAtSubmit) {
         void notifyPartnerYourTurn({
           partnerUserId: opponent.id,
           fromName: me.displayName,
           gameId,
         })
+      } else {
+        // Re-fetch the round: perms hide both words until both have submitted,
+        // so the partner's word only becomes readable to us after our own
+        // submit lands.
+        void (async () => {
+          try {
+            const fresh = await db.queryOnce({
+              rounds: { $: { where: { id: round.id } } },
+            })
+            const r = fresh.data?.rounds?.[0]
+            const themWord = isPlayer1 ? r?.player2Word : r?.player1Word
+            if (themWord && wordsMatch(word, themWord)) {
+              await notifyPartnerWin({
+                partnerUserId: opponent.id,
+                fromName: me.displayName,
+                word: word.trim(),
+                gameId,
+              })
+            } else {
+              await notifyPartnerAlmost({
+                partnerUserId: opponent.id,
+                fromName: me.displayName,
+                gameId,
+                roundNumber: round.roundNumber + 1,
+              })
+            }
+          } catch (e) {
+            if (typeof console !== 'undefined') {
+              console.warn('mind-merge: post-submit notify failed', e)
+            }
+          }
+        })()
       }
     } finally {
       setSubmitting(false)
@@ -1561,106 +1576,3 @@ function PathView({
   )
 }
 
-// ─── Resolver: leader runs win-or-next-round ───────────────────────────
-// Wins resolve immediately (the WinCelebration screen handles its own beat).
-// Non-wins are deliberately held for REVEAL_HOLD_MS so both players get a
-// readable "almost" moment before the next round's anchors take over.
-const REVEAL_HOLD_MS = 1800
-
-function useResolution({
-  game,
-  rounds,
-  isLeader,
-  me,
-  opponent,
-}: {
-  game: Game
-  rounds: Round[]
-  isLeader: boolean
-  me: GamePlayer
-  opponent: GamePlayer
-}) {
-  // Rounds we've already kicked off resolution for, so re-runs of the effect
-  // (caused by `rounds` updates during the held window) don't enqueue extras.
-  const processedRef = useRef<Set<string>>(new Set())
-  const timersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set())
-
-  useEffect(() => {
-    return () => {
-      for (const t of timersRef.current) clearTimeout(t)
-      timersRef.current.clear()
-    }
-  }, [])
-
-  useEffect(() => {
-    if (!isLeader) return
-    if (game.status !== 'active') return
-
-    const ready = rounds.find(
-      (r) =>
-        r.player1Submitted &&
-        r.player2Submitted &&
-        r.player1Word &&
-        r.player2Word &&
-        r.completedAt == null,
-    )
-    if (!ready) return
-    if (processedRef.current.has(ready.id)) return
-
-    const w1 = ready.player1Word!
-    const w2 = ready.player2Word!
-    const matched = wordsMatch(w1, w2)
-
-    processedRef.current.add(ready.id)
-
-    if (matched) {
-      const now = Date.now()
-      void db.transact([
-        db.tx.rounds[ready.id].update({ completedAt: now }),
-        db.tx.games[game.id].update({
-          status: 'won',
-          winningWord: w1.trim(),
-          updatedAt: now,
-        }),
-      ])
-      void notifyPartnerWin({
-        partnerUserId: opponent.id,
-        fromName: me.displayName,
-        word: w1.trim(),
-        gameId: game.id,
-      })
-      return
-    }
-
-    // Hold the moment so both players can read each other's words.
-    const timer = setTimeout(() => {
-      timersRef.current.delete(timer)
-      const now = Date.now()
-      const nextNumber = ready.roundNumber + 1
-      const nextExists = rounds.some((r) => r.roundNumber === nextNumber)
-      if (nextExists) {
-        void db.transact(db.tx.rounds[ready.id].update({ completedAt: now }))
-      } else {
-        const nextId = id()
-        void db.transact([
-          db.tx.rounds[ready.id].update({ completedAt: now }),
-          db.tx.rounds[nextId]
-            .update({
-              roundNumber: nextNumber,
-              player1Submitted: false,
-              player2Submitted: false,
-            })
-            .link({ game: game.id }),
-          db.tx.games[game.id].update({ updatedAt: now }),
-        ])
-        void notifyPartnerAlmost({
-          partnerUserId: opponent.id,
-          fromName: me.displayName,
-          gameId: game.id,
-          roundNumber: nextNumber,
-        })
-      }
-    }, REVEAL_HOLD_MS)
-    timersRef.current.add(timer)
-  }, [game.id, game.status, isLeader, rounds, me, opponent])
-}
