@@ -37,8 +37,8 @@ export const Route = createRootRoute({
       { property: 'og:site_name', content: 'Mind Merge' },
       { property: 'og:url', content: 'https://mind-merge.com' },
       { property: 'og:image', content: 'https://mind-merge.com/og-image.png' },
-      { property: 'og:image:width', content: '1731' },
-      { property: 'og:image:height', content: '909' },
+      { property: 'og:image:width', content: '1200' },
+      { property: 'og:image:height', content: '630' },
       {
         property: 'og:image:alt',
         content:
