@@ -34,7 +34,28 @@ export const Route = createRootRoute({
         content: 'Two minds. One word. A real-time word-convergence game.',
       },
       { property: 'og:type', content: 'website' },
-      { property: 'og:image', content: '/icons/icon-512.png' },
+      { property: 'og:site_name', content: 'Mind Merge' },
+      { property: 'og:url', content: 'https://mind-merge.com' },
+      { property: 'og:image', content: 'https://mind-merge.com/og-image.png' },
+      { property: 'og:image:width', content: '1731' },
+      { property: 'og:image:height', content: '909' },
+      {
+        property: 'og:image:alt',
+        content:
+          'Mind Merge — two halves of a brain merging in a starry night sky',
+      },
+      { name: 'twitter:card', content: 'summary_large_image' },
+      { name: 'twitter:title', content: 'Mind Merge' },
+      {
+        name: 'twitter:description',
+        content: 'Two minds. One word. A real-time word-convergence game.',
+      },
+      { name: 'twitter:image', content: 'https://mind-merge.com/og-image.png' },
+      {
+        name: 'twitter:image:alt',
+        content:
+          'Mind Merge — two halves of a brain merging in a starry night sky',
+      },
     ],
     links: [
       { rel: 'stylesheet', href: appCss },
