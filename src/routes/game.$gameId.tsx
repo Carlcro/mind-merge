@@ -986,6 +986,7 @@ function SubmissionField({
 
   const [draft, setDraft] = useState('')
   const [submitting, setSubmitting] = useState(false)
+  const [isEditing, setIsEditing] = useState(false)
   const setDraftFormatted = (value: string) =>
     setDraft(
       value.length === 0
@@ -999,6 +1000,7 @@ function SubmissionField({
 
   useEffect(() => {
     setDraft('')
+    setIsEditing(false)
     setLocalWord(readLocalWord(gameId, round.roundNumber, userId))
   }, [gameId, round.roundNumber, userId])
 
@@ -1011,9 +1013,23 @@ function SubmissionField({
     }, 300)
   }
 
+  const cancelEdit = () => {
+    setDraft('')
+    setIsEditing(false)
+  }
+
   const submit = async () => {
     const word = draft.trim()
     if (!word || submitting) return
+
+    // Re-saving the same word after entering edit mode is a no-op — drop
+    // back to the waiting display without a transaction.
+    if (isEditing && word.toLowerCase() === localWord.trim().toLowerCase()) {
+      cancelEdit()
+      return
+    }
+
+    const wasSubmitted = meSubmitted
     setSubmitting(true)
     try {
       writeLocalWord(gameId, round.roundNumber, userId, word)
@@ -1026,6 +1042,13 @@ function SubmissionField({
       )
       await db.transact(db.tx.games[gameId].update({ updatedAt: Date.now() }))
       setDraft('')
+      setIsEditing(false)
+
+      // Skip notifications when this is just an update to an already-
+      // submitted word: the "your turn" ping fired on the original submit,
+      // and the opponent can't have submitted yet (otherwise the parent
+      // would have transitioned to RevealView and this field unmounted).
+      if (wasSubmitted) return
 
       // Notifications follow the action: whoever submits notifies the other
       // player. First submitter → "your turn". Second submitter → "almost" or
@@ -1078,22 +1101,49 @@ function SubmissionField({
     }
   }
 
-  if (meSubmitted) {
+  const startEdit = () => {
+    setDraft(localWord)
+    setIsEditing(true)
+  }
+
+  // Submitted but opponent hasn't — let the player change their mind. Once
+  // the opponent submits, the parent transitions to RevealView and this
+  // field unmounts, ending the editing window.
+  if (meSubmitted && !isEditing) {
     if (large) {
       return (
         <div
           style={{
             width: '100%',
-            borderBottom: '3px solid var(--pink-400)',
-            paddingBottom: 14,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: 14,
           }}
         >
-          <span
-            className="display-italic"
-            style={{ fontSize: 42, color: 'var(--paper)' }}
+          <div
+            style={{
+              width: '100%',
+              borderBottom: '3px solid var(--pink-400)',
+              paddingBottom: 14,
+              textAlign: 'center',
+            }}
           >
-            {localWord || '…'}
-          </span>
+            <span
+              className="display-italic"
+              style={{ fontSize: 42, color: 'var(--paper)' }}
+            >
+              {localWord || '…'}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={startEdit}
+            className="chip"
+            style={{ cursor: 'pointer' }}
+          >
+            change my word
+          </button>
         </div>
       )
     }
@@ -1114,6 +1164,14 @@ function SubmissionField({
           {localWord || '(submitted)'}
         </span>
         <div style={{ flex: 1 }} />
+        <button
+          type="button"
+          onClick={startEdit}
+          className="chip"
+          style={{ cursor: 'pointer' }}
+        >
+          edit
+        </button>
         <span
           style={{
             fontSize: 12,
@@ -1126,6 +1184,23 @@ function SubmissionField({
       </div>
     )
   }
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') submit()
+    else if (e.key === 'Escape' && isEditing) cancelEdit()
+  }
+
+  const submitLabel = isEditing
+    ? submitting
+      ? 'updating…'
+      : 'update'
+    : large
+      ? submitting
+        ? 'submitting…'
+        : 'submit'
+      : submitting
+        ? 'guessing…'
+        : 'guess'
 
   if (large) {
     return (
@@ -1143,11 +1218,8 @@ function SubmissionField({
           <input
             value={draft}
             onChange={(e) => setDraftFormatted(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') submit()
-            }}
+            onKeyDown={handleKeyDown}
             onFocus={handleInputFocus}
-            placeholder="…"
             autoFocus
             disabled={submitting}
             style={{
@@ -1171,8 +1243,19 @@ function SubmissionField({
           disabled={!draft.trim() || submitting}
           style={{ marginTop: 24, alignSelf: 'stretch' }}
         >
-          {submitting ? 'submitting…' : 'submit'}
+          {submitLabel}
         </button>
+        {isEditing && (
+          <button
+            type="button"
+            onClick={cancelEdit}
+            disabled={submitting}
+            className="chip"
+            style={{ marginTop: 12, cursor: 'pointer' }}
+          >
+            cancel
+          </button>
+        )}
       </>
     )
   }
@@ -1191,9 +1274,7 @@ function SubmissionField({
         <input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') submit()
-          }}
+          onKeyDown={handleKeyDown}
           onFocus={handleInputFocus}
           autoFocus
           disabled={submitting}
@@ -1208,6 +1289,17 @@ function SubmissionField({
             padding: 0,
           }}
         />
+        {isEditing && (
+          <button
+            type="button"
+            onClick={cancelEdit}
+            disabled={submitting}
+            className="chip"
+            style={{ cursor: 'pointer' }}
+          >
+            cancel
+          </button>
+        )}
       </div>
       <button
         ref={buttonRef}
@@ -1217,7 +1309,7 @@ function SubmissionField({
         disabled={!draft.trim() || submitting}
         style={{ width: '100%', marginTop: 14 }}
       >
-        {submitting ? 'guessing…' : 'guess'}
+        {submitLabel}
       </button>
     </>
   )
