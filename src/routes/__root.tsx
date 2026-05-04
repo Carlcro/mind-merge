@@ -1,8 +1,8 @@
-import { HeadContent, Scripts, createRootRoute } from '@tanstack/react-router'
+import { HeadContent, Link, Scripts, createRootRoute } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
 
-import { PageBackdrop } from '../components/primitives'
+import { Halves, PageBackdrop } from '../components/primitives'
 import { SignInGate } from '../features/auth/SignInGate'
 import appCss from '../styles.css?url'
 
@@ -46,7 +46,73 @@ export const Route = createRootRoute({
     ],
   }),
   shellComponent: RootDocument,
+  notFoundComponent: NotFound,
 })
+
+function NotFound() {
+  return (
+    <div className="stage">
+      <div
+        className="stage-content"
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          textAlign: 'center',
+          gap: 22,
+        }}
+      >
+        <Halves size={140} state="apart" />
+        <div>
+          <span className="eyebrow" style={{ color: 'var(--lilac-300)' }}>
+            error 404
+          </span>
+          <h1
+            className="display"
+            style={{
+              fontSize: 36,
+              margin: '8px 0 0',
+              color: 'var(--paper)',
+              lineHeight: 1.05,
+            }}
+          >
+            no word{' '}
+            <span
+              className="display-italic"
+              style={{
+                color: 'var(--pink-400)',
+                fontSize: 44,
+                display: 'inline-block',
+                transform: 'rotate(-3deg)',
+              }}
+            >
+              between.
+            </span>
+          </h1>
+          <p
+            style={{
+              margin: '14px 0 0',
+              fontSize: 14,
+              fontWeight: 700,
+              color: 'var(--text-dim)',
+              lineHeight: 1.5,
+            }}
+          >
+            this page doesn't exist — but the lobby still does.
+          </p>
+        </div>
+        <Link
+          to="/"
+          className="btn btn-primary btn-large"
+          style={{ width: '100%', textDecoration: 'none' }}
+        >
+          back to lobby
+        </Link>
+      </div>
+    </div>
+  )
+}
 
 function RootDocument({ children }: { children: React.ReactNode }) {
   return (
