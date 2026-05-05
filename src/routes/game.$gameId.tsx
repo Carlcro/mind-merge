@@ -1,4 +1,5 @@
-import { createFileRoute, Link } from '@tanstack/react-router'
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
+import { id } from '@instantdb/react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { db } from '../lib/instant'
 import { UserPickerChip, useCurrentUserId } from '../features/auth/currentUser'
@@ -313,6 +314,7 @@ function GameInner({
         game={game}
         history={completedRounds}
         userId={userId}
+        opponentId={opponent.id}
         onReact={onReact}
       />
     )
@@ -1431,19 +1433,80 @@ function WonView({
   game,
   history,
   userId,
+  opponentId,
   onReact,
 }: {
   game: Game
   history: Round[]
   userId: string
+  opponentId: string
   onReact: (emoji: string) => void
 }) {
   return (
     <>
       <BackgroundAura variant="win" />
       <WinCelebration game={game} history={history} />
+      <PlayAgainButton currentUserId={userId} opponentId={opponentId} />
       <PathView history={history} userId={userId} onReact={onReact} />
     </>
+  )
+}
+
+// Creates a fresh game with the same opponent (current user as player1) and
+// navigates straight into it. Both players seeing the win can each tap this —
+// they'll end up with two parallel games started by either side, which is
+// fine: both show in the lobby's active list.
+function PlayAgainButton({
+  currentUserId,
+  opponentId,
+}: {
+  currentUserId: string
+  opponentId: string
+}) {
+  const navigate = useNavigate()
+  const [creating, setCreating] = useState(false)
+
+  const create = async () => {
+    if (creating) return
+    setCreating(true)
+    try {
+      const gameId = id()
+      const roundId = id()
+      const now = Date.now()
+      await db.transact([
+        db.tx.games[gameId]
+          .update({
+            status: 'active',
+            createdAt: now,
+            updatedAt: now,
+          })
+          .link({ player1: currentUserId, player2: opponentId }),
+        db.tx.rounds[roundId]
+          .update({
+            roundNumber: 1,
+            player1Submitted: false,
+            player2Submitted: false,
+          })
+          .link({ game: gameId }),
+      ])
+      navigate({ to: '/game/$gameId', params: { gameId } })
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  return (
+    <div className="win-play-again">
+      <button
+        type="button"
+        className="btn btn-primary btn-large"
+        onClick={create}
+        disabled={creating}
+        style={{ width: '100%' }}
+      >
+        {creating ? 'starting…' : 'play again'}
+      </button>
+    </div>
   )
 }
 

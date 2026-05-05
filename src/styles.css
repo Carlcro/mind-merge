@@ -890,9 +890,23 @@ input:focus, select:focus, textarea:focus, button:focus { outline: none; }
   will-change: transform;
 }
 
+/* Sits below the celebration; fades in after the merge moment lands so it
+   doesn't compete with the burst/word-write. */
+.win-play-again {
+  margin: 4px 0 14px;
+  opacity: 0;
+  animation: win-play-again-fade 360ms ease 1900ms forwards;
+  z-index: 2;
+}
+@keyframes win-play-again-fade {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .win-aurora { animation: none; }
   .win-shake { animation: none; }
+  .win-play-again { animation: none; opacity: 1; }
 }
 
 /* ─── Wordmark: visible on desktop only, sits next to the stage ─ */
