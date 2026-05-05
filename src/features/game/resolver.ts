@@ -1,8 +1,13 @@
-// Round resolver — runs on the leader (lower-id player) for an active game.
-// When both players have submitted, either marks the game as won (matching
-// words) or, after REVEAL_HOLD_MS, completes the round and creates the next
-// one. Pulled out of GameView so the lobby can keep games progressing while
-// the leader is sitting on the home screen.
+// Round resolver — runs on both players for an active game. The leader (the
+// lower-id player) advances after REVEAL_HOLD_MS; the follower stays as a
+// fallback that only kicks in if the leader didn't write within
+// FOLLOWER_FALLBACK_MS (e.g. tab closed, throttled in background, offline).
+// Without the fallback, a closed leader tab left the follower stuck on the
+// "between these" reveal screen with no input.
+//
+// Concurrent writes are kept safe with a deterministic next-round id derived
+// from the current round's uuid: if both clients race, they upsert the same
+// row instead of creating two rounds.
 //
 // Notifications are NOT sent from here — the second submitter sends the
 // "almost" / "win" notification at submit time. Doing that from the resolver
@@ -10,7 +15,6 @@
 // the leader with zero pings whenever they submitted first.
 
 import { useEffect, useRef } from 'react'
-import { id } from '@instantdb/react'
 import { db } from '../../lib/instant'
 
 const norm = (s: string) => s.trim().toLowerCase()
@@ -36,6 +40,32 @@ export function wordsMatch(a: string, b: string): boolean {
 }
 
 export const REVEAL_HOLD_MS = 1800
+// Follower waits this long before stepping in. Long enough that a healthy
+// leader's transaction has propagated by then, so under normal conditions
+// the follower's effect re-runs (with the round now completed) and the
+// pending fallback timer becomes a no-op.
+const FOLLOWER_FALLBACK_MS = REVEAL_HOLD_MS * 3
+
+// Deterministic UUID derived from a seed string. Same seed → same UUID, so
+// two clients independently choosing an id for the next round write to the
+// same InstantDB row instead of creating duplicates.
+function deterministicUuid(seed: string): string {
+  let h1 = 0x811c9dc5 >>> 0
+  let h2 = 0x6a09e667 >>> 0
+  let h3 = 0xbb67ae85 >>> 0
+  let h4 = 0x3c6ef372 >>> 0
+  for (let i = 0; i < seed.length; i++) {
+    const c = seed.charCodeAt(i)
+    h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0
+    h2 = Math.imul(h2 ^ c, 0x85ebca6b) >>> 0
+    h3 = Math.imul(h3 ^ c, 0xc2b2ae35) >>> 0
+    h4 = Math.imul(h4 ^ c, 0x27d4eb2f) >>> 0
+  }
+  const hex = (n: number) => n.toString(16).padStart(8, '0')
+  const all = hex(h1) + hex(h2) + hex(h3) + hex(h4)
+  const variant = '89ab'[parseInt(all[16]!, 16) & 3]
+  return `${all.slice(0, 8)}-${all.slice(8, 12)}-4${all.slice(13, 16)}-${variant}${all.slice(17, 20)}-${all.slice(20, 32)}`
+}
 
 type ResolverRound = {
   id: string
@@ -69,6 +99,10 @@ export function useGameResolution({
 
   const processedRef = useRef<Set<string>>(new Set())
   const timersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set())
+  // Latest rounds, accessed at timer fire time so the `nextExists` check
+  // doesn't use closure-captured stale data after re-renders.
+  const roundsRef = useRef(rounds)
+  roundsRef.current = rounds
 
   useEffect(() => {
     return () => {
@@ -78,7 +112,6 @@ export function useGameResolution({
   }, [])
 
   useEffect(() => {
-    if (!isLeader) return
     if (status !== 'active') return
 
     const ready = rounds.find(
@@ -99,6 +132,8 @@ export function useGameResolution({
     processedRef.current.add(ready.id)
 
     if (matched) {
+      // Idempotent — both clients writing the same status/winningWord just
+      // upserts the games row twice with the same values.
       const now = Date.now()
       void db.transact([
         db.tx.rounds[ready.id].update({ completedAt: now }),
@@ -111,17 +146,25 @@ export function useGameResolution({
       return
     }
 
+    const delay = isLeader ? REVEAL_HOLD_MS : FOLLOWER_FALLBACK_MS
+    const readyId = ready.id
+    const nextNumber = ready.roundNumber + 1
     const timer = setTimeout(() => {
       timersRef.current.delete(timer)
+      // Bail if another client (typically the leader) already advanced.
+      const latest = roundsRef.current
+      const stillReady = latest.find((r) => r.id === readyId)
+      if (stillReady?.completedAt != null) return
       const now = Date.now()
-      const nextNumber = ready.roundNumber + 1
-      const nextExists = rounds.some((r) => r.roundNumber === nextNumber)
+      const nextExists = latest.some((r) => r.roundNumber === nextNumber)
       if (nextExists) {
-        void db.transact(db.tx.rounds[ready.id].update({ completedAt: now }))
+        void db.transact(db.tx.rounds[readyId].update({ completedAt: now }))
       } else {
-        const nextId = id()
+        // Deterministic id keyed off the current round so leader and follower
+        // upsert the same row if they happen to race.
+        const nextId = deterministicUuid(`${readyId}:next`)
         void db.transact([
-          db.tx.rounds[ready.id].update({ completedAt: now }),
+          db.tx.rounds[readyId].update({ completedAt: now }),
           db.tx.rounds[nextId]
             .update({
               roundNumber: nextNumber,
@@ -132,7 +175,7 @@ export function useGameResolution({
           db.tx.games[gameId].update({ updatedAt: now }),
         ])
       }
-    }, REVEAL_HOLD_MS)
+    }, delay)
     timersRef.current.add(timer)
   }, [gameId, status, isLeader, rounds])
 }
