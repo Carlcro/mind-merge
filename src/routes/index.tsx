@@ -7,6 +7,7 @@ import {
   useCurrentUser,
 } from '../features/auth/currentUser'
 import { NotificationsBell } from '../features/notifications/NotificationsBell'
+import { NotificationsCoach } from '../features/notifications/NotificationsCoach'
 import {
   Avatar,
   Halves,
@@ -38,6 +39,7 @@ function Lobby() {
           <NoUser />
         )}
       </div>
+      {user && <NotificationsCoach userId={user.id} />}
     </div>
   )
 }

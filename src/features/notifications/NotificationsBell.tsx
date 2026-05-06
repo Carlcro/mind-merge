@@ -125,6 +125,8 @@ export function NotificationsBell() {
       disabled={busy || denied}
       aria-label={title}
       title={title}
+      data-mm-bell
+      data-mm-bell-state={subscribed ? 'on' : denied ? 'denied' : 'off'}
       style={{
         width: 36,
         height: 36,
