@@ -23,11 +23,22 @@ import {
   type IncomingRequest,
 } from '../features/friends/useFriendships'
 import { useGameResolution } from '../features/game/resolver'
+import { warmCurrentUserGames } from '../features/auth/loaderWarm'
 
-export const Route = createFileRoute('/')({ component: Lobby })
+export const Route = createFileRoute('/')({
+  component: Lobby,
+  loader: async () => {
+    await warmCurrentUserGames()
+  },
+  // Hold the previous page during navigation; only show the pending fallback
+  // if the loader genuinely takes a beat. With Instant's local cache this is
+  // usually instant on revisits, so the pending UI never appears.
+  pendingMs: 400,
+  pendingComponent: LobbyPending,
+})
 
 function Lobby() {
-  const { user } = useCurrentUser()
+  const { user, isLoading } = useCurrentUser()
 
   return (
     <div className="stage">
@@ -35,11 +46,19 @@ function Lobby() {
         <Header user={user} />
         {user ? (
           <LobbyForUser userId={user.id} userName={user.displayName} />
-        ) : (
+        ) : isLoading ? null : (
           <NoUser />
         )}
       </div>
       {user && <NotificationsCoach userId={user.id} />}
+    </div>
+  )
+}
+
+function LobbyPending() {
+  return (
+    <div className="stage">
+      <div className="stage-content" />
     </div>
   )
 }
@@ -266,12 +285,6 @@ function LobbyForUser({
             minds merging · {active.length}
           </span>
         </div>
-
-        {isLoading && active.length === 0 && (
-          <div className="surf" style={{ padding: 14, fontSize: 13, color: 'var(--text-dim)' }}>
-            loading…
-          </div>
-        )}
 
         {active.length > 0 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginBottom: 18 }}>

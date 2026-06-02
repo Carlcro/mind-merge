@@ -26,7 +26,30 @@ import {
 } from '../features/notifications/triggers'
 import { useGameResolution, wordsMatch } from '../features/game/resolver'
 
-export const Route = createFileRoute('/game/$gameId')({ component: GameView })
+export const Route = createFileRoute('/game/$gameId')({
+  component: GameView,
+  loader: async ({ params }) => {
+    if (typeof window === 'undefined') return
+    // Pre-warm Instant's local cache so the GameBody's useQuery resolves
+    // synchronously when the route mounts. Errors (offline, no connection)
+    // are swallowed so the component still mounts and can show its own
+    // error / empty state from useQuery.
+    try {
+      await db.queryOnce({
+        games: {
+          $: { where: { id: params.gameId } },
+          player1: {},
+          player2: {},
+          rounds: { reactions: { fromUser: {} } },
+        },
+      })
+    } catch {
+      /* leave it to useQuery */
+    }
+  },
+  pendingMs: 400,
+  pendingComponent: GamePending,
+})
 
 // localStorage cache so a player can see their own pre-reveal word in the UI
 // (the DB hides it from everyone until both submit). When auth lands and field
@@ -168,13 +191,11 @@ function GameBody({ gameId, userId }: { gameId: string; userId: string }) {
   })
 
   const game = data?.games?.[0]
-  if (isLoading) {
-    return (
-      <CenterMessage>
-        <span className="eyebrow">loading…</span>
-      </CenterMessage>
-    )
-  }
+  // The route loader pre-warms Instant's cache, so on most navigations
+  // useQuery resolves synchronously here and isLoading is already false.
+  // The empty render covers the rare race where the cache wasn't primed
+  // (e.g. the loader threw because we were offline at navigation time).
+  if (isLoading) return null
   if (error) {
     return (
       <CenterMessage>
@@ -238,6 +259,14 @@ function GameBody({ gameId, userId }: { gameId: string; userId: string }) {
       userId={userId}
       isPlayer1={isPlayer1}
     />
+  )
+}
+
+function GamePending() {
+  return (
+    <div className="stage">
+      <div className="stage-content" />
+    </div>
   )
 }
 
